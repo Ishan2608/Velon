@@ -1,0 +1,143 @@
+package com.example.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.velonDataStore: DataStore<Preferences> by preferencesDataStore(name = "velon_prefs")
+
+data class VelonPreferences(
+    val selectedThemeId: String = "soft_steel",
+    val isDarkMode: Boolean = true,
+    val soundCuesEnabled: Boolean = true,
+    val autoRotateEnabled: Boolean = true,
+    val keepScreenAwakeEnabled: Boolean = true,
+    val quoteMode: String = "shuffle", // "shuffle" | "select"
+    val activeQuoteId: Long = 0L,
+    val streakDays: Int = 5,
+    val weeklySessionsDone: Int = 4,
+    val weeklySessionsGoal: Int = 5,
+    val weeklyActiveMinutes: Int = 168,
+)
+
+class PreferencesManager(private val context: Context) {
+    private object Keys {
+        val THEME_ID = stringPreferencesKey("theme_id")
+        val IS_DARK_MODE = booleanPreferencesKey("is_dark_mode")
+        val SOUND_CUES = booleanPreferencesKey("sound_cues")
+        val AUTO_ROTATE = booleanPreferencesKey("auto_rotate")
+        val KEEP_AWAKE = booleanPreferencesKey("keep_awake")
+        val QUOTE_MODE = stringPreferencesKey("quote_mode")
+        val ACTIVE_QUOTE_ID = longPreferencesKey("active_quote_id")
+        val STREAK_DAYS = intPreferencesKey("streak_days")
+        val WEEKLY_DONE = intPreferencesKey("weekly_done")
+        val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
+        val WEEKLY_MINUTES = intPreferencesKey("weekly_minutes")
+        val HAS_INITIALIZED = booleanPreferencesKey("has_initialized")
+    }
+
+    val preferences: Flow<VelonPreferences> = context.velonDataStore.data.map { prefs ->
+        VelonPreferences(
+            selectedThemeId = prefs[Keys.THEME_ID] ?: "soft_steel",
+            isDarkMode = prefs[Keys.IS_DARK_MODE] ?: true,
+            soundCuesEnabled = prefs[Keys.SOUND_CUES] ?: true,
+            autoRotateEnabled = prefs[Keys.AUTO_ROTATE] ?: true,
+            keepScreenAwakeEnabled = prefs[Keys.KEEP_AWAKE] ?: true,
+            quoteMode = prefs[Keys.QUOTE_MODE] ?: "shuffle",
+            activeQuoteId = prefs[Keys.ACTIVE_QUOTE_ID] ?: 0L,
+            streakDays = prefs[Keys.STREAK_DAYS] ?: 5,
+            weeklySessionsDone = prefs[Keys.WEEKLY_DONE] ?: 4,
+            weeklySessionsGoal = prefs[Keys.WEEKLY_GOAL] ?: 5,
+            weeklyActiveMinutes = prefs[Keys.WEEKLY_MINUTES] ?: 168,
+        )
+    }
+
+    suspend fun setTheme(themeId: String) {
+        context.velonDataStore.edit { it[Keys.THEME_ID] = themeId }
+    }
+
+    suspend fun setDarkMode(isDark: Boolean) {
+        context.velonDataStore.edit { it[Keys.IS_DARK_MODE] = isDark }
+    }
+
+    suspend fun setSoundCues(enabled: Boolean) {
+        context.velonDataStore.edit { it[Keys.SOUND_CUES] = enabled }
+    }
+
+    suspend fun setAutoRotate(enabled: Boolean) {
+        context.velonDataStore.edit { it[Keys.AUTO_ROTATE] = enabled }
+    }
+
+    suspend fun setKeepAwake(enabled: Boolean) {
+        context.velonDataStore.edit { it[Keys.KEEP_AWAKE] = enabled }
+    }
+
+    suspend fun setQuoteState(mode: String, quoteId: Long) {
+        context.velonDataStore.edit {
+            it[Keys.QUOTE_MODE] = mode
+            it[Keys.ACTIVE_QUOTE_ID] = quoteId
+        }
+    }
+
+    suspend fun recordSessionStats(addedMinutes: Int, incrementGoalCount: Boolean = true) {
+        context.velonDataStore.edit { prefs ->
+            val currentDone = prefs[Keys.WEEKLY_DONE] ?: 4
+            val currentMin = prefs[Keys.WEEKLY_MINUTES] ?: 168
+            val currentStreak = prefs[Keys.STREAK_DAYS] ?: 5
+            if (incrementGoalCount) {
+                prefs[Keys.WEEKLY_DONE] = currentDone + 1
+            }
+            if (addedMinutes > 0) {
+                prefs[Keys.WEEKLY_MINUTES] = currentMin + addedMinutes
+            }
+            prefs[Keys.STREAK_DAYS] = currentStreak
+        }
+    }
+
+    suspend fun adjustWeeklySessionsDone(delta: Int) {
+        context.velonDataStore.edit { prefs ->
+            val currentDone = prefs[Keys.WEEKLY_DONE] ?: 4
+            prefs[Keys.WEEKLY_DONE] = (currentDone + delta).coerceAtLeast(0)
+        }
+    }
+
+    suspend fun isInitialized(): Boolean =
+        context.velonDataStore.data.first()[Keys.HAS_INITIALIZED] ?: false
+
+    suspend fun setInitialized(initialized: Boolean) {
+        context.velonDataStore.edit { it[Keys.HAS_INITIALIZED] = initialized }
+    }
+
+    suspend fun clearAllStats() {
+        context.velonDataStore.edit {
+            it[Keys.STREAK_DAYS] = 0
+            it[Keys.WEEKLY_DONE] = 0
+            it[Keys.WEEKLY_GOAL] = 5
+            it[Keys.WEEKLY_MINUTES] = 0
+            it[Keys.QUOTE_MODE] = "shuffle"
+            it[Keys.ACTIVE_QUOTE_ID] = 0L
+            it[Keys.HAS_INITIALIZED] = true
+        }
+    }
+
+    suspend fun resetDefaults() {
+        context.velonDataStore.edit {
+            it[Keys.STREAK_DAYS] = 5
+            it[Keys.WEEKLY_DONE] = 4
+            it[Keys.WEEKLY_GOAL] = 5
+            it[Keys.WEEKLY_MINUTES] = 168
+            it[Keys.QUOTE_MODE] = "shuffle"
+            it[Keys.ACTIVE_QUOTE_ID] = 0L
+            it[Keys.HAS_INITIALIZED] = true
+        }
+    }
+}

@@ -1,0 +1,389 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Velon — Routine &amp; Reminder Setup</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="be1dc307a7f8dbe1===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'volt': '#7398D8',
+        'success': '#6BA6D6',
+        'warning': '#D9828B',
+        'light-primary': '#365B96',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D6E3FF',
+        'light-on-primary-container': '#0B1D3B',
+        'light-secondary': '#4A5E7A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE6F5',
+        'light-on-secondary-container': '#162438',
+        'light-tertiary': '#5D4E8C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EAE2FF',
+        'light-on-tertiary-container': '#241947',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#171A21',
+        'light-surface': '#F5F7FA',
+        'light-surface-dim': '#D7DCE3',
+        'light-surface-bright': '#F5F7FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2F6',
+        'light-surface-container': '#E9EDF2',
+        'light-surface-container-high': '#E3E8EE',
+        'light-surface-container-highest': '#DDE2E9',
+        'light-on-surface': '#171A21',
+        'light-surface-variant': '#DCE1EB',
+        'light-on-surface-variant': '#434A57',
+        'light-outline': '#6E7685',
+        'light-outline-variant': '#C2C8D4',
+        'light-inverse-surface': '#2C3038',
+        'light-inverse-on-surface': '#EFF2F7',
+        'light-inverse-primary': '#A8C5F7',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A8C5F7',
+        'dark-on-primary': '#0E203D',
+        'dark-primary-container': '#7398D8',
+        'dark-on-primary-container': '#0B1320',
+        'dark-secondary': '#9DB4D6',
+        'dark-on-secondary': '#132238',
+        'dark-secondary-container': '#23334B',
+        'dark-on-secondary-container': '#D4E3FA',
+        'dark-tertiary': '#B8A9E8',
+        'dark-on-tertiary': '#231942',
+        'dark-tertiary-container': '#322B4D',
+        'dark-on-tertiary-container': '#E7E0FF',
+        'dark-error': '#F2A29B',
+        'dark-on-error': '#5C1414',
+        'dark-error-container': '#7D2323',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111318',
+        'dark-on-background': '#E2E5EC',
+        'dark-surface': '#111318',
+        'dark-surface-dim': '#111318',
+        'dark-surface-bright': '#363C4A',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#171A21',
+        'dark-surface-container': '#1C2028',
+        'dark-surface-container-high': '#252A34',
+        'dark-surface-container-highest': '#303642',
+        'dark-on-surface': '#E2E5EC',
+        'dark-surface-variant': '#3A404D',
+        'dark-on-surface-variant': '#B6BCC9',
+        'dark-outline': '#848B99',
+        'dark-outline-variant': '#3A404D',
+        'dark-inverse-surface': '#E2E5EC',
+        'dark-inverse-on-surface': '#2C3038',
+        'dark-inverse-primary': '#365B96',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Ubuntu"', 'sans-serif'],
+        'headline': ['"Ubuntu"', 'sans-serif'],
+        'title': ['"Ubuntu"', 'sans-serif'],
+        'body': ['"Open Sans"', 'sans-serif'],
+        'label': ['"Open Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-hero': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-hero-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+        'timer-tick': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'timer-tick': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'timer-tick': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-dark-surface flex flex-col justify-between pb-24">
+
+    <div>
+      <!-- Contextual Task Flow Header -->
+      <header class="px-page-margin pt-12 pb-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../routine-schedule/RoutineSchedule.html" data-component-id="button-icon-surface" data-component-type="button" data-component-variant="icon" aria-label="Back to Routine" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-bright">
+            <span class="material-symbols-outlined text-title-lg">arrow_back</span>
+          </a>
+          <h1 class="font-display text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Routine Setup</h1>
+        </div>
+        <span class="font-label text-label-md text-dark-secondary" data-design-text-token="label-md">2 Workouts · 1 Solo</span>
+      </header>
+
+      <main class="px-page-margin flex flex-col gap-gutter-lg">
+
+        <!-- Workout 1 Assignment Card -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">WORKOUT 1</span>
+              <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Isometric Holds</h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">2 rounds · Loop x3 · 28 min</p>
+            </div>
+            <span class="material-symbols-outlined text-volt text-headline-md" aria-hidden="true">check_circle</span>
+          </header>
+
+          <!-- Mon-Sun Day Picker -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">DAYS TO PERFORM</span>
+            <div class="grid grid-cols-7 gap-gutter-xs">
+              <button type="button" aria-pressed="true" class="day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">M</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">T</button>
+              <button type="button" aria-pressed="true" class="day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">W</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">T</button>
+              <button type="button" aria-pressed="true" class="day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">F</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">S</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">S</button>
+            </div>
+          </div>
+
+          <!-- Reminder Time & Notes -->
+          <div class="grid grid-cols-1 gap-gutter-sm pt-gutter-xs">
+            <label class="flex items-center justify-between gap-gutter-md rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm">
+              <span class="inline-flex items-center gap-gutter-xs font-label text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-body-md text-dark-secondary" aria-hidden="true">notifications_active</span>
+                Reminder Time
+              </span>
+              <input type="time" value="07:30" class="bg-transparent border-0 p-0 font-mono text-mono-md text-dark-primary tabular-nums focus:ring-0">
+            </label>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">ROUTINE NOTES</span>
+              <textarea rows="2" class="w-full rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-dark-on-surface focus:border-volt focus:ring-1 focus:ring-volt focus:outline-none">Keep core braced during wall sits. Hydrate 15 min before starting.</textarea>
+            </label>
+          </div>
+        </section>
+
+        <!-- Workout 2 Assignment Card -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">WORKOUT 2</span>
+              <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Upper Power &amp; Core</h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">3 rounds · Loop x2 · 34 min</p>
+            </div>
+            <span class="material-symbols-outlined text-volt text-headline-md" aria-hidden="true">check_circle</span>
+          </header>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">DAYS TO PERFORM</span>
+            <div class="grid grid-cols-7 gap-gutter-xs">
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">M</button>
+              <button type="button" aria-pressed="true" class="day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">T</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">W</button>
+              <button type="button" aria-pressed="true" class="day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">T</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">F</button>
+              <button type="button" aria-pressed="true" class="day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">S</button>
+              <button type="button" aria-pressed="false" class="day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm">S</button>
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between gap-gutter-md rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-body-md text-dark-secondary" aria-hidden="true">notifications_active</span>
+              Reminder Time
+            </span>
+            <input type="time" value="18:00" class="bg-transparent border-0 p-0 font-mono text-mono-md text-dark-primary tabular-nums focus:ring-0">
+          </label>
+        </section>
+
+        <!-- Add Workout Button -->
+        <a href="../workout-builder/WorkoutBuilder.html" class="w-full rounded-lg border border-dashed border-dark-outline bg-dark-surface-container-low p-gutter-md flex items-center justify-center gap-gutter-sm text-dark-primary hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add_circle</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Add Workout</span>
+        </a>
+
+        <!-- Solo Activity Assignment Card -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-tertiary" data-design-text-token="label-sm">SOLO ACTIVITY</span>
+              <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">40-Min Brisk Walk</h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">40 min · Mon · Wed · Fri</p>
+            </div>
+            <span class="material-symbols-outlined text-dark-tertiary text-headline-md" aria-hidden="true">directions_walk</span>
+          </header>
+        </section>
+
+        <!-- Routine Notes & Constraints Schema Builder -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Notes &amp; Constraints</h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Trackable targets, Yes/No check-ins, or reminders</p>
+            </div>
+          </header>
+
+          <!-- Configured Notes List -->
+          <div id="notes-list" class="flex flex-col gap-gutter-sm">
+            <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">COUNTER · TARGET 3 / DAY</span>
+                <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Walk after each meal</span>
+              </div>
+              <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">0/3</span>
+            </div>
+
+            <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-dark-tertiary" data-design-text-token="label-sm">CHECK-IN · YES / NO</span>
+                <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Did you avoid sugar in tea today?</span>
+              </div>
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Yes / No</span>
+            </div>
+          </div>
+
+          <!-- Add New Note / Constraint -->
+          <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant" role="tablist" aria-label="Note type">
+              <button type="button" data-note-type="counter" aria-selected="true" class="note-type-tab py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">Counter</button>
+              <button type="button" data-note-type="yesno" aria-selected="false" class="note-type-tab py-gutter-xs rounded-full text-dark-on-surface-variant font-label text-label-sm">Yes / No</button>
+              <button type="button" data-note-type="text" aria-selected="false" class="note-type-tab py-gutter-xs rounded-full text-dark-on-surface-variant font-label text-label-sm">Reminder</button>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm">
+              <input id="note-prompt-input" type="text" placeholder="e.g. Drink 3L water" class="flex-1 min-w-0 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-volt focus:ring-1 focus:ring-volt focus:outline-none">
+              <input id="note-target-input" type="number" value="3" min="1" max="20" aria-label="Daily target" class="w-16 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-sm py-gutter-sm font-mono text-mono-md text-dark-primary text-center tabular-nums focus:border-volt focus:ring-1 focus:ring-volt focus:outline-none">
+            </div>
+
+            <button id="add-note-btn" type="button" class="w-full py-gutter-sm rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-md text-dark-on-surface hover:bg-dark-surface-bright">
+              + Add Note / Constraint
+            </button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Sticky Bottom Save Bar -->
+    <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-dark-surface-container-lowest border-t border-dark-outline-variant px-page-margin py-gutter-md z-20 flex items-center justify-between gap-gutter-md">
+      <a href="../exercise-picker/ExercisePicker.html" class="font-label text-label-lg text-dark-primary hover:underline" data-design-text-token="label-lg">+ Add Solo Activity</a>
+      <a href="../routine-schedule/RoutineSchedule.html" class="shrink-0 inline-flex items-center justify-center px-gutter-xl py-gutter-sm rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:bg-dark-primary">
+        <span data-design-text-token="label-lg">Save Routine</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      document.querySelectorAll('.day-assign').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const active = btn.getAttribute('aria-pressed') === 'true';
+          btn.setAttribute('aria-pressed', active ? 'false' : 'true');
+          btn.className = active
+            ? 'day-assign py-gutter-sm rounded bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm'
+            : 'day-assign py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm';
+        });
+      });
+
+      let currentNoteType = 'counter';
+      const targetInput = document.getElementById('note-target-input');
+      const promptInput = document.getElementById('note-prompt-input');
+      const notesList = document.getElementById('notes-list');
+
+      document.querySelectorAll('.note-type-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          currentNoteType = tab.dataset.noteType;
+          document.querySelectorAll('.note-type-tab').forEach(t => {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'note-type-tab py-gutter-xs rounded-full text-dark-on-surface-variant font-label text-label-sm';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'note-type-tab py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm';
+          targetInput.hidden = currentNoteType !== 'counter';
+        });
+      });
+
+      document.getElementById('add-note-btn').addEventListener('click', () => {
+        const text = promptInput.value.trim();
+        if (!text) return;
+        const target = Math.max(1, parseInt(targetInput.value, 10) || 3);
+        const item = document.createElement('div');
+        item.className = 'rounded bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm';
+        const badge = currentNoteType === 'counter'
+          ? 'COUNTER · TARGET ' + target + ' / DAY'
+          : currentNoteType === 'yesno'
+            ? 'CHECK-IN · YES / NO'
+            : 'REMINDER · TEXT NOTE';
+        const right = currentNoteType === 'counter'
+          ? '<span class="font-mono text-mono-md text-dark-primary tabular-nums">0/' + target + '</span>'
+          : currentNoteType === 'yesno'
+            ? '<span class="font-label text-label-sm text-dark-on-surface-variant">Yes / No</span>'
+            : '<span class="material-symbols-outlined text-body-md text-dark-on-surface-variant">sticky_note_2</span>';
+        item.innerHTML = '<div class="flex flex-col gap-gutter-xs"><span class="font-label text-label-sm text-dark-secondary">' + badge + '</span><span class="font-headline text-title-md text-dark-on-surface">' + text.replace(/</g, '&lt;') + '</span></div>' + right;
+        notesList.appendChild(item);
+        promptInput.value = '';
+      });
+    })();
+  </script>
+
+
+</body></html>

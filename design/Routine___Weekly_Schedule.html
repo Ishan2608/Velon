@@ -1,0 +1,609 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Velon — Routine &amp; Weekly Schedule</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="be1dc307a7f8dbe1===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'volt': '#7398D8',
+        'success': '#6BA6D6',
+        'warning': '#D9828B',
+        'light-primary': '#365B96',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D6E3FF',
+        'light-on-primary-container': '#0B1D3B',
+        'light-secondary': '#4A5E7A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE6F5',
+        'light-on-secondary-container': '#162438',
+        'light-tertiary': '#5D4E8C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EAE2FF',
+        'light-on-tertiary-container': '#241947',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#171A21',
+        'light-surface': '#F5F7FA',
+        'light-surface-dim': '#D7DCE3',
+        'light-surface-bright': '#F5F7FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2F6',
+        'light-surface-container': '#E9EDF2',
+        'light-surface-container-high': '#E3E8EE',
+        'light-surface-container-highest': '#DDE2E9',
+        'light-on-surface': '#171A21',
+        'light-surface-variant': '#DCE1EB',
+        'light-on-surface-variant': '#434A57',
+        'light-outline': '#6E7685',
+        'light-outline-variant': '#C2C8D4',
+        'light-inverse-surface': '#2C3038',
+        'light-inverse-on-surface': '#EFF2F7',
+        'light-inverse-primary': '#A8C5F7',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A8C5F7',
+        'dark-on-primary': '#0E203D',
+        'dark-primary-container': '#7398D8',
+        'dark-on-primary-container': '#0B1320',
+        'dark-secondary': '#9DB4D6',
+        'dark-on-secondary': '#132238',
+        'dark-secondary-container': '#23334B',
+        'dark-on-secondary-container': '#D4E3FA',
+        'dark-tertiary': '#B8A9E8',
+        'dark-on-tertiary': '#231942',
+        'dark-tertiary-container': '#322B4D',
+        'dark-on-tertiary-container': '#E7E0FF',
+        'dark-error': '#F2A29B',
+        'dark-on-error': '#5C1414',
+        'dark-error-container': '#7D2323',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111318',
+        'dark-on-background': '#E2E5EC',
+        'dark-surface': '#111318',
+        'dark-surface-dim': '#111318',
+        'dark-surface-bright': '#363C4A',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#171A21',
+        'dark-surface-container': '#1C2028',
+        'dark-surface-container-high': '#252A34',
+        'dark-surface-container-highest': '#303642',
+        'dark-on-surface': '#E2E5EC',
+        'dark-surface-variant': '#3A404D',
+        'dark-on-surface-variant': '#B6BCC9',
+        'dark-outline': '#848B99',
+        'dark-outline-variant': '#3A404D',
+        'dark-inverse-surface': '#E2E5EC',
+        'dark-inverse-on-surface': '#2C3038',
+        'dark-inverse-primary': '#365B96',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Ubuntu"', 'sans-serif'],
+        'headline': ['"Ubuntu"', 'sans-serif'],
+        'title': ['"Ubuntu"', 'sans-serif'],
+        'body': ['"Open Sans"', 'sans-serif'],
+        'label': ['"Open Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-hero': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-hero-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+        'timer-tick': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'timer-tick': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'timer-tick': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-dark-surface flex flex-col justify-between pb-24">
+
+    <div>
+      <!-- Top App Header -->
+      <header class="px-page-margin pt-12 pb-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">bolt</span>
+          </div>
+          <span class="font-display text-headline-md text-dark-on-surface tracking-tight" data-design-text-token="headline-md">VELON</span>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">
+            <span class="material-symbols-outlined text-body-md text-volt" aria-hidden="true">local_fire_department</span>
+            5d
+          </span>
+        </div>
+      </header>
+
+      <!-- Page Title, Routine Switcher & Weekly Day Selector -->
+      <section class="px-page-margin pb-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h1 class="font-display text-display-lg-mobile text-dark-on-surface text-balance" data-design-text-token="display-lg-mobile">Weekly Routine</h1>
+          <span class="font-label text-label-md text-dark-on-surface-variant shrink-0" data-design-text-token="label-md">Dec 22 – 28</span>
+        </div>
+
+        <!-- Multiple Routines Switcher -->
+        <div class="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs" role="tablist" aria-label="Active routines">
+          <button type="button" data-routine="Strength &amp; Mobility" aria-selected="true" class="routine-pill shrink-0 px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm">Strength &amp; Mobility</span>
+          </button>
+          <button type="button" data-routine="Morning Cut" aria-selected="false" class="routine-pill shrink-0 px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-sm">Morning Cut</span>
+          </button>
+          <a href="../routine-config/RoutineConfig.html" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low text-dark-primary border border-dashed border-dark-outline font-label text-label-sm hover:bg-dark-surface-container">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+            <span data-design-text-token="label-sm">New Routine</span>
+          </a>
+        </div>
+
+        <!-- Mon-Sun Pill Strip -->
+        <div class="grid grid-cols-7 gap-gutter-xs" role="tablist" aria-label="Days of the week">
+          <button type="button" data-day="Mon" aria-selected="true" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-md transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Mon</span>
+          </button>
+          <button type="button" data-day="Tue" aria-selected="false" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-md">Tue</span>
+          </button>
+          <button type="button" data-day="Wed" aria-selected="false" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-md">Wed</span>
+          </button>
+          <button type="button" data-day="Thu" aria-selected="false" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-md">Thu</span>
+          </button>
+          <button type="button" data-day="Fri" aria-selected="false" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-md">Fri</span>
+          </button>
+          <button type="button" data-day="Sat" aria-selected="false" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-md">Sat</span>
+          </button>
+          <button type="button" data-day="Sun" aria-selected="false" class="day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-md">Sun</span>
+          </button>
+        </div>
+
+        <!-- Daily Motivation Quote Card -->
+        <section id="motivation-quote-card" aria-label="Daily motivation quote" class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-body-md text-volt" aria-hidden="true">format_quote</span>
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">DAILY MOTIVATION</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs">
+              <button id="quote-shuffle-btn" type="button" title="Shuffle quote" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:text-dark-on-surface">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">shuffle</span>
+                <span id="quote-mode-badge" data-design-text-token="label-sm">Daily Shuffle</span>
+              </button>
+              <button id="quote-edit-toggle" type="button" aria-expanded="false" aria-controls="quote-manager-panel" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:text-dark-primary" aria-label="Manage motivation quotes">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">edit</span>
+              </button>
+            </div>
+          </div>
+
+          <p id="active-quote-text" class="font-body text-body-md text-dark-on-surface text-pretty" data-design-text-token="body-md">
+            “Discipline is choosing between what you want now and what you want most.”
+          </p>
+
+          <!-- Expandable Quote Manager (Shuffle Daily / Pick Today / Add Custom) -->
+          <div id="quote-manager-panel" hidden class="pt-gutter-sm border-t border-dark-outline-variant flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">DISPLAY MODE</span>
+              <div class="flex items-center gap-gutter-xs" role="group" aria-label="Quote display mode">
+                <button type="button" data-quote-mode="shuffle" aria-pressed="true" class="quote-mode-btn px-gutter-sm py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Shuffle Daily</span>
+                </button>
+                <button type="button" data-quote-mode="select" aria-pressed="false" class="quote-mode-btn px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Pick for Today</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Add Custom Quote -->
+            <form id="add-quote-form" class="flex items-center gap-gutter-xs">
+              <input id="custom-quote-input" type="text" placeholder="Write your own motivation quote..." aria-label="Write your own motivation quote" class="flex-1 min-w-0 rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <button type="submit" class="shrink-0 px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-dark-primary">
+                <span data-design-text-token="label-sm">Add</span>
+              </button>
+            </form>
+
+            <!-- Saved Quotes List (Tap to select for today) -->
+            <div id="saved-quotes-list" class="flex flex-col gap-gutter-xs" role="listbox" aria-label="Saved quotes"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- Active Day Schedule -->
+      <main class="px-page-margin flex flex-col gap-gutter-lg">
+        <!-- Day Summary & Reminder -->
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 id="day-heading" class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Monday · 2 Sessions</h2>
+          <span id="day-reminder" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-secondary font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">notifications_active</span>
+            07:30 AM
+          </span>
+        </div>
+
+        <!-- Scheduled Workouts Container -->
+        <div id="schedule-list" class="flex flex-col gap-gutter-md">
+          <!-- Workout Card (Action Variant) -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">STRUCTURED WORKOUT</span>
+                <h3 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Isometric Holds</h3>
+                <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">2 rounds · Loop x3 · 28 min</p>
+              </div>
+              <a href="../active-player/ActivePlayer.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Play Isometric Holds" class="inline-flex items-center justify-center w-12 h-12 shrink-0 rounded-full bg-dark-primary-container text-dark-on-primary-container transition-transform duration-state-change ease-state-change hover:bg-dark-primary active:scale-95">
+                <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+              </a>
+            </header>
+
+            <!-- Routine Notes -->
+            <div class="rounded bg-dark-surface-container-low px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-body-md text-dark-on-surface-variant mt-gutter-xs" aria-hidden="true">sticky_note_2</span>
+              <p class="font-body text-body-sm text-dark-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                Keep core braced during wall sits. Hydrate 15 min before starting.
+              </p>
+            </div>
+
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+              <span class="font-label text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">Mon · Wed · Fri</span>
+              <a href="../workout-builder/WorkoutBuilder.html" class="font-label text-label-md text-dark-primary hover:underline" data-design-text-token="label-md">Edit Rounds</a>
+            </footer>
+          </article>
+
+          <!-- Direct Solo Activity Card -->
+          <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high cursor-pointer">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-11 h-11 rounded bg-dark-tertiary-container text-dark-on-tertiary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">directions_walk</span>
+              </div>
+              <header class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-dark-tertiary" data-design-text-token="label-sm">SOLO ACTIVITY</span>
+                <h3 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">40-Min Brisk Walk</h3>
+                <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">40 min · Zone 2 recovery</p>
+              </header>
+            </div>
+            <button type="button" class="solo-log-btn px-gutter-md py-gutter-sm rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-md text-dark-on-surface transition-colors duration-state-change ease-state-change hover:bg-dark-primary-container hover:text-dark-on-primary-container" data-design-text-token="label-md">
+              Log
+            </button>
+          </div>
+        </div>
+
+        <!-- Daily Routine Notes & Constraints -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Routine Notes &amp; Constraints</h2>
+            <a href="../routine-config/RoutineConfig.html" class="font-label text-label-sm text-dark-primary hover:underline" data-design-text-token="label-sm">Edit</a>
+          </header>
+
+          <!-- Trackable Counter Note (e.g. out of 3) -->
+          <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">DAILY TARGET</span>
+              <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Walk after each meal</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <button id="meal-walk-minus" type="button" aria-label="Decrease meal walk" class="w-8 h-8 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-md hover:bg-dark-surface-bright">-</button>
+              <span id="meal-walk-val" class="font-mono text-mono-md text-dark-primary tabular-nums px-gutter-xs" data-design-text-token="mono-md">2 / 3</span>
+              <button id="meal-walk-plus" type="button" aria-label="Increase meal walk" class="w-8 h-8 rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-md hover:bg-dark-primary">+</button>
+            </div>
+          </div>
+
+          <!-- Yes / No Check-in Note -->
+          <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-tertiary" data-design-text-token="label-sm">CHECK-IN</span>
+              <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Avoided sugar in tea today?</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0" role="group" aria-label="Avoided sugar in tea today">
+              <button type="button" data-yn="yes" aria-pressed="true" class="yn-btn px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">Yes</button>
+              <button type="button" data-yn="no" aria-pressed="false" class="yn-btn px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm">No</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Create Actions: Routine, Workout, Solo Activity -->
+        <section class="flex flex-col gap-gutter-sm pt-gutter-xs">
+          <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">CREATE</span>
+          <div class="grid grid-cols-3 gap-gutter-sm">
+            <a href="../routine-config/RoutineConfig.html" class="inline-flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-md rounded-md bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+              <span class="material-symbols-outlined text-title-lg text-volt" aria-hidden="true">event_repeat</span>
+              <span data-design-text-token="label-md">Routine</span>
+            </a>
+
+            <a href="../workout-builder/WorkoutBuilder.html" class="inline-flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-md rounded-md bg-dark-primary-container text-dark-on-primary-container font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-primary">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add_circle</span>
+              <span data-design-text-token="label-md">Workout</span>
+            </a>
+
+            <a href="../exercise-picker/ExercisePicker.html" class="inline-flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-md rounded-md bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+              <span class="material-symbols-outlined text-title-lg text-dark-tertiary" aria-hidden="true">directions_run</span>
+              <span data-design-text-token="label-md">Solo</span>
+            </a>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Shared Bottom Navigation (4 Tabs - No Player) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-dark-surface-container-lowest border-t border-dark-outline-variant px-page-margin py-gutter-sm z-20">
+      <div class="grid grid-cols-4 gap-gutter-xs">
+        <a href="RoutineSchedule.html" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-primary">
+          <span class="material-symbols-outlined text-headline-md text-volt" style="font-variation-settings: &#39;FILL&#39; 1;">calendar_today</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Routine</span>
+        </a>
+        <a href="../workout-builder/WorkoutBuilder.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-headline-md">fitness_center</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Builder</span>
+        </a>
+        <a href="../progress-tracker/ProgressTracker.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-headline-md">insights</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Progress</span>
+        </a>
+        <a href="../settings/Settings.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-headline-md">settings</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const scheduleData = {
+        Mon: { heading: 'Monday · 2 Sessions', reminder: '07:30 AM', workout: 'Isometric Holds', meta: '2 rounds · Loop x3 · 28 min', days: 'Mon · Wed · Fri', note: 'Keep core braced during wall sits. Hydrate 15 min before starting.', solo: '40-Min Brisk Walk', soloMeta: '40 min · Zone 2 recovery' },
+        Tue: { heading: 'Tuesday · 1 Session', reminder: '06:00 PM', workout: 'Upper Power & Core', meta: '3 rounds · Loop x2 · 34 min', days: 'Tue · Thu · Sat', note: 'Control eccentric tempo on push-ups.', solo: null },
+        Wed: { heading: 'Wednesday · 2 Sessions', reminder: '07:30 AM', workout: 'Isometric Holds', meta: '2 rounds · Loop x3 · 28 min', days: 'Mon · Wed · Fri', note: 'Add 5s to final plank hold if form holds.', solo: '20-Min Mobility Flow', soloMeta: '20 min · Hip & shoulder' },
+        Thu: { heading: 'Thursday · 1 Session', reminder: '06:00 PM', workout: 'Upper Power & Core', meta: '3 rounds · Loop x2 · 34 min', days: 'Tue · Thu · Sat', note: 'Use 90s rest between heavy rounds.', solo: null },
+        Fri: { heading: 'Friday · 2 Sessions', reminder: '07:30 AM', workout: 'Isometric Holds', meta: '2 rounds · Loop x3 · 28 min', days: 'Mon · Wed · Fri', note: 'Finish strong before weekend recovery.', solo: '40-Min Brisk Walk', soloMeta: '40 min · Outdoor pace' },
+        Sat: { heading: 'Saturday · 1 Session', reminder: '09:00 AM', workout: 'Upper Power & Core', meta: '3 rounds · Loop x2 · 34 min', days: 'Tue · Thu · Sat', note: 'Morning session, light warm-up first.', solo: null },
+        Sun: { heading: 'Sunday · Active Recovery', reminder: '10:00 AM', workout: null, solo: '45-Min Easy Walk', soloMeta: '45 min · Recovery day' }
+      };
+
+      document.querySelectorAll('.routine-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.routine-pill').forEach(p => {
+            p.setAttribute('aria-selected', 'false');
+            p.className = 'routine-pill shrink-0 px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high';
+          });
+          pill.setAttribute('aria-selected', 'true');
+          pill.className = 'routine-pill shrink-0 px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm transition-colors duration-state-change ease-state-change';
+        });
+      });
+
+      const tabs = document.querySelectorAll('.day-tab');
+      const dayHeading = document.getElementById('day-heading');
+      const dayReminder = document.getElementById('day-reminder');
+
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          tabs.forEach(t => {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'day-tab flex flex-col items-center justify-center py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-md transition-colors duration-state-change ease-state-change';
+
+          const info = scheduleData[tab.dataset.day];
+          if (info) {
+            dayHeading.textContent = info.heading;
+            dayReminder.innerHTML = '<span class="material-symbols-outlined text-body-sm" aria-hidden="true">notifications_active</span> ' + info.reminder;
+          }
+        });
+      });
+
+      document.querySelectorAll('.solo-log-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const done = btn.dataset.done === 'true';
+          btn.dataset.done = done ? 'false' : 'true';
+          btn.textContent = done ? 'Log' : 'Done ✓';
+          btn.className = done
+            ? 'solo-log-btn px-gutter-md py-gutter-sm rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-md text-dark-on-surface transition-colors duration-state-change ease-state-change'
+            : 'solo-log-btn px-gutter-md py-gutter-sm rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-md transition-colors duration-state-change ease-state-change';
+        });
+      });
+
+      let mealCount = 2;
+      const mealVal = document.getElementById('meal-walk-val');
+      document.getElementById('meal-walk-minus').addEventListener('click', () => {
+        mealCount = Math.max(0, mealCount - 1);
+        mealVal.textContent = mealCount + ' / 3';
+      });
+      document.getElementById('meal-walk-plus').addEventListener('click', () => {
+        mealCount = Math.min(3, mealCount + 1);
+        mealVal.textContent = mealCount + ' / 3';
+      });
+
+      document.querySelectorAll('.yn-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.yn-btn').forEach(b => {
+            b.setAttribute('aria-pressed', 'false');
+            b.className = 'yn-btn px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm';
+          });
+          btn.setAttribute('aria-pressed', 'true');
+          btn.className = 'yn-btn px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm';
+        });
+      });
+
+      // Daily Motivation Quote logic
+      const quotes = [
+        'Discipline is choosing between what you want now and what you want most.',
+        'Small daily reps compound into unshakeable strength.',
+        'Show up on the low-energy days; that is where the real progress lives.'
+      ];
+      let quoteMode = 'shuffle'; // 'shuffle' | 'select'
+      let activeQuoteIndex = 0;
+
+      const activeQuoteText = document.getElementById('active-quote-text');
+      const quoteModeBadge = document.getElementById('quote-mode-badge');
+      const quoteShuffleBtn = document.getElementById('quote-shuffle-btn');
+      const quoteEditToggle = document.getElementById('quote-edit-toggle');
+      const quoteManagerPanel = document.getElementById('quote-manager-panel');
+      const savedQuotesList = document.getElementById('saved-quotes-list');
+      const addQuoteForm = document.getElementById('add-quote-form');
+      const customQuoteInput = document.getElementById('custom-quote-input');
+
+      function renderQuotes() {
+        const current = quotes[activeQuoteIndex] || quotes[0];
+        activeQuoteText.textContent = '“' + current + '”';
+        quoteModeBadge.textContent = quoteMode === 'shuffle' ? 'Daily Shuffle' : 'Pinned Today';
+
+        document.querySelectorAll('.quote-mode-btn').forEach(btn => {
+          const isActive = btn.dataset.quoteMode === quoteMode;
+          btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+          btn.className = isActive
+            ? 'quote-mode-btn px-gutter-sm py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm'
+            : 'quote-mode-btn px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm';
+        });
+
+        savedQuotesList.innerHTML = '';
+        quotes.forEach((q, idx) => {
+          const isSelected = idx === activeQuoteIndex;
+          const row = document.createElement('div');
+          row.className = isSelected
+            ? 'flex items-center justify-between gap-gutter-sm rounded bg-dark-surface-container-high border border-dark-primary px-gutter-md py-gutter-xs'
+            : 'flex items-center justify-between gap-gutter-sm rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-xs hover:bg-dark-surface-container-high';
+
+          const selectBtn = document.createElement('button');
+          selectBtn.type = 'button';
+          selectBtn.setAttribute('role', 'option');
+          selectBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          selectBtn.className = 'flex-1 text-left font-body text-body-sm ' + (isSelected ? 'text-dark-on-surface font-semibold' : 'text-dark-on-surface-variant');
+          selectBtn.textContent = q;
+          selectBtn.addEventListener('click', () => {
+            activeQuoteIndex = idx;
+            quoteMode = 'select';
+            renderQuotes();
+          });
+          row.appendChild(selectBtn);
+
+          if (quotes.length > 1) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.setAttribute('aria-label', 'Remove quote');
+            delBtn.className = 'shrink-0 text-dark-on-surface-variant hover:text-dark-error';
+            delBtn.innerHTML = '<span class="material-symbols-outlined text-body-sm" aria-hidden="true">close</span>';
+            delBtn.addEventListener('click', () => {
+              quotes.splice(idx, 1);
+              if (activeQuoteIndex >= quotes.length) activeQuoteIndex = 0;
+              renderQuotes();
+            });
+            row.appendChild(delBtn);
+          }
+
+          savedQuotesList.appendChild(row);
+        });
+      }
+
+      quoteEditToggle.addEventListener('click', () => {
+        const isHidden = quoteManagerPanel.hasAttribute('hidden');
+        if (isHidden) {
+          quoteManagerPanel.removeAttribute('hidden');
+          quoteEditToggle.setAttribute('aria-expanded', 'true');
+        } else {
+          quoteManagerPanel.setAttribute('hidden', '');
+          quoteEditToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      quoteShuffleBtn.addEventListener('click', () => {
+        if (quotes.length > 1) {
+          activeQuoteIndex = (activeQuoteIndex + 1) % quotes.length;
+        }
+        quoteMode = 'shuffle';
+        renderQuotes();
+      });
+
+      document.querySelectorAll('.quote-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          quoteMode = btn.dataset.quoteMode;
+          renderQuotes();
+        });
+      });
+
+      addQuoteForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = customQuoteInput.value.trim();
+        if (!val) return;
+        quotes.unshift(val);
+        activeQuoteIndex = 0;
+        quoteMode = 'select';
+        customQuoteInput.value = '';
+        renderQuotes();
+      });
+
+      renderQuotes();
+    })();
+  </script>
+
+
+</body></html>

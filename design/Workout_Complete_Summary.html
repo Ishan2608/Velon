@@ -1,0 +1,237 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Velon — Workout Complete Summary</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="be1dc307a7f8dbe1===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'volt': '#7398D8',
+        'success': '#6BA6D6',
+        'warning': '#D9828B',
+        'light-primary': '#365B96',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D6E3FF',
+        'light-on-primary-container': '#0B1D3B',
+        'light-secondary': '#4A5E7A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE6F5',
+        'light-on-secondary-container': '#162438',
+        'light-tertiary': '#5D4E8C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EAE2FF',
+        'light-on-tertiary-container': '#241947',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#171A21',
+        'light-surface': '#F5F7FA',
+        'light-surface-dim': '#D7DCE3',
+        'light-surface-bright': '#F5F7FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2F6',
+        'light-surface-container': '#E9EDF2',
+        'light-surface-container-high': '#E3E8EE',
+        'light-surface-container-highest': '#DDE2E9',
+        'light-on-surface': '#171A21',
+        'light-surface-variant': '#DCE1EB',
+        'light-on-surface-variant': '#434A57',
+        'light-outline': '#6E7685',
+        'light-outline-variant': '#C2C8D4',
+        'light-inverse-surface': '#2C3038',
+        'light-inverse-on-surface': '#EFF2F7',
+        'light-inverse-primary': '#A8C5F7',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A8C5F7',
+        'dark-on-primary': '#0E203D',
+        'dark-primary-container': '#7398D8',
+        'dark-on-primary-container': '#0B1320',
+        'dark-secondary': '#9DB4D6',
+        'dark-on-secondary': '#132238',
+        'dark-secondary-container': '#23334B',
+        'dark-on-secondary-container': '#D4E3FA',
+        'dark-tertiary': '#B8A9E8',
+        'dark-on-tertiary': '#231942',
+        'dark-tertiary-container': '#322B4D',
+        'dark-on-tertiary-container': '#E7E0FF',
+        'dark-error': '#F2A29B',
+        'dark-on-error': '#5C1414',
+        'dark-error-container': '#7D2323',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111318',
+        'dark-on-background': '#E2E5EC',
+        'dark-surface': '#111318',
+        'dark-surface-dim': '#111318',
+        'dark-surface-bright': '#363C4A',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#171A21',
+        'dark-surface-container': '#1C2028',
+        'dark-surface-container-high': '#252A34',
+        'dark-surface-container-highest': '#303642',
+        'dark-on-surface': '#E2E5EC',
+        'dark-surface-variant': '#3A404D',
+        'dark-on-surface-variant': '#B6BCC9',
+        'dark-outline': '#848B99',
+        'dark-outline-variant': '#3A404D',
+        'dark-inverse-surface': '#E2E5EC',
+        'dark-inverse-on-surface': '#2C3038',
+        'dark-inverse-primary': '#365B96',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Ubuntu"', 'sans-serif'],
+        'headline': ['"Ubuntu"', 'sans-serif'],
+        'title': ['"Ubuntu"', 'sans-serif'],
+        'body': ['"Open Sans"', 'sans-serif'],
+        'label': ['"Open Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-hero': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-hero-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+        'timer-tick': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'timer-tick': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'timer-tick': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-dark-surface flex flex-col justify-between px-page-margin pt-12 pb-gutter-xl gap-gutter-xl">
+
+    <main class="flex flex-col gap-gutter-xl pt-gutter-lg">
+      <!-- Completion Hero -->
+      <section class="flex flex-col items-center text-center gap-gutter-md">
+        <div class="w-20 h-20 rounded-full bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center">
+          <span class="material-symbols-outlined text-display-lg-mobile" style="font-variation-settings: &#39;FILL&#39; 1;">emoji_events</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-dark-secondary" data-design-text-token="label-md">SESSION COMPLETE</span>
+          <h1 class="font-display text-display-lg-mobile text-dark-on-surface text-balance" data-design-text-token="display-lg-mobile">Isometric Holds</h1>
+          <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">All 2 rounds × 3 loops completed</p>
+        </div>
+      </section>
+
+      <!-- Key Session Metrics -->
+      <section class="grid grid-cols-3 gap-gutter-sm">
+        <article class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col items-center gap-gutter-xs">
+          <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">DURATION</span>
+          <span class="font-mono text-title-lg text-dark-primary tabular-nums" data-design-text-token="title-lg">28:14</span>
+        </article>
+        <article class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col items-center gap-gutter-xs">
+          <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">LOOPS</span>
+          <span class="font-mono text-title-lg text-dark-on-surface tabular-nums" data-design-text-token="title-lg">3 / 3</span>
+        </article>
+        <article class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col items-center gap-gutter-xs">
+          <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">REPS LOGGED</span>
+          <span class="font-mono text-title-lg text-dark-tertiary tabular-nums" data-design-text-token="title-lg">117</span>
+        </article>
+      </section>
+
+      <!-- Progress Highlights Earned Today -->
+      <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Progress Unlocked</h2>
+          <span class="font-label text-label-sm text-volt" data-design-text-token="label-sm">NEW BESTS</span>
+        </header>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-volt text-title-md" aria-hidden="true">timer</span>
+              <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Forearm Plank</span>
+            </div>
+            <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">45s → 60s</span>
+          </div>
+
+          <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-dark-tertiary text-title-md" aria-hidden="true">fitness_center</span>
+              <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Push-ups</span>
+            </div>
+            <span class="font-mono text-mono-md text-dark-tertiary tabular-nums" data-design-text-token="mono-md">3×15 reps ✓</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Actions -->
+    <footer class="flex flex-col gap-gutter-sm">
+      <a href="../progress-tracker/ProgressTracker.html" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-xl py-gutter-md rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:bg-dark-primary">
+        <span data-design-text-token="label-lg">View Progress Tracker</span>
+      </a>
+      <a href="../routine-schedule/RoutineSchedule.html" class="w-full inline-flex items-center justify-center px-gutter-xl py-gutter-md rounded-full bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-label-lg hover:bg-dark-surface-bright">
+        <span data-design-text-token="label-lg">Back to Routine</span>
+      </a>
+    </footer>
+  </div>
+
+
+</body></html>

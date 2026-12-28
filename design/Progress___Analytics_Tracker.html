@@ -1,0 +1,525 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Velon — Progress &amp; Analytics Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="be1dc307a7f8dbe1===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'volt': '#7398D8',
+        'success': '#6BA6D6',
+        'warning': '#D9828B',
+        'light-primary': '#365B96',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D6E3FF',
+        'light-on-primary-container': '#0B1D3B',
+        'light-secondary': '#4A5E7A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE6F5',
+        'light-on-secondary-container': '#162438',
+        'light-tertiary': '#5D4E8C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EAE2FF',
+        'light-on-tertiary-container': '#241947',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#171A21',
+        'light-surface': '#F5F7FA',
+        'light-surface-dim': '#D7DCE3',
+        'light-surface-bright': '#F5F7FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2F6',
+        'light-surface-container': '#E9EDF2',
+        'light-surface-container-high': '#E3E8EE',
+        'light-surface-container-highest': '#DDE2E9',
+        'light-on-surface': '#171A21',
+        'light-surface-variant': '#DCE1EB',
+        'light-on-surface-variant': '#434A57',
+        'light-outline': '#6E7685',
+        'light-outline-variant': '#C2C8D4',
+        'light-inverse-surface': '#2C3038',
+        'light-inverse-on-surface': '#EFF2F7',
+        'light-inverse-primary': '#A8C5F7',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A8C5F7',
+        'dark-on-primary': '#0E203D',
+        'dark-primary-container': '#7398D8',
+        'dark-on-primary-container': '#0B1320',
+        'dark-secondary': '#9DB4D6',
+        'dark-on-secondary': '#132238',
+        'dark-secondary-container': '#23334B',
+        'dark-on-secondary-container': '#D4E3FA',
+        'dark-tertiary': '#B8A9E8',
+        'dark-on-tertiary': '#231942',
+        'dark-tertiary-container': '#322B4D',
+        'dark-on-tertiary-container': '#E7E0FF',
+        'dark-error': '#F2A29B',
+        'dark-on-error': '#5C1414',
+        'dark-error-container': '#7D2323',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111318',
+        'dark-on-background': '#E2E5EC',
+        'dark-surface': '#111318',
+        'dark-surface-dim': '#111318',
+        'dark-surface-bright': '#363C4A',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#171A21',
+        'dark-surface-container': '#1C2028',
+        'dark-surface-container-high': '#252A34',
+        'dark-surface-container-highest': '#303642',
+        'dark-on-surface': '#E2E5EC',
+        'dark-surface-variant': '#3A404D',
+        'dark-on-surface-variant': '#B6BCC9',
+        'dark-outline': '#848B99',
+        'dark-outline-variant': '#3A404D',
+        'dark-inverse-surface': '#E2E5EC',
+        'dark-inverse-on-surface': '#2C3038',
+        'dark-inverse-primary': '#365B96',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Ubuntu"', 'sans-serif'],
+        'headline': ['"Ubuntu"', 'sans-serif'],
+        'title': ['"Ubuntu"', 'sans-serif'],
+        'body': ['"Open Sans"', 'sans-serif'],
+        'label': ['"Open Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-hero': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-hero-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+        'timer-tick': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'timer-tick': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'timer-tick': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-dark-surface flex flex-col justify-between pb-24">
+
+    <div>
+      <!-- Top App Header (Shell Parity with RoutineSchedule) -->
+      <header class="px-page-margin pt-12 pb-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">bolt</span>
+          </div>
+          <span class="font-display text-headline-md text-dark-on-surface tracking-tight" data-design-text-token="headline-md">VELON</span>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">
+            <span class="material-symbols-outlined text-body-md text-volt" aria-hidden="true">local_fire_department</span>
+            5d
+          </span>
+        </div>
+      </header>
+
+      <!-- Page Title & Timeframe Filter -->
+      <section class="px-page-margin pb-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h1 class="font-display text-display-lg-mobile text-dark-on-surface text-balance" data-design-text-token="display-lg-mobile">Progress</h1>
+          <div class="flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant" role="tablist" aria-label="Timeframe">
+            <button type="button" data-range="4W" aria-selected="true" class="range-tab px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">4W</span>
+            </button>
+            <button type="button" data-range="3M" aria-selected="false" class="range-tab px-gutter-md py-gutter-xs rounded-full text-dark-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:text-dark-on-surface">
+              <span data-design-text-token="label-sm">3M</span>
+            </button>
+            <button type="button" data-range="All" aria-selected="false" class="range-tab px-gutter-md py-gutter-xs rounded-full text-dark-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:text-dark-on-surface">
+              <span data-design-text-token="label-sm">All</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <main class="px-page-margin flex flex-col gap-gutter-lg">
+
+        <!-- Weekly Goal & Active Time Overview -->
+        <section class="grid grid-cols-2 gap-gutter-md">
+          <article class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">WEEKLY GOAL</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <span class="font-mono text-mono-hero-mobile text-dark-primary tabular-nums" data-design-text-token="mono-hero-mobile">4</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant tabular-nums" data-design-text-token="body-md">/ 5 sessions</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-dark-surface-container-high overflow-hidden">
+              <div class="h-full w-4/5 rounded-full bg-dark-primary-container"></div>
+            </div>
+          </article>
+
+          <article class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">ACTIVE TIME</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <span class="font-mono text-mono-hero-mobile text-dark-on-surface tabular-nums" data-design-text-token="mono-hero-mobile">168</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">min</span>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-dark-secondary tabular-nums" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">trending_up</span>
+              +22 min vs last wk
+            </span>
+          </article>
+        </section>
+
+        <!-- 1. TIMED EXERCISE PROGRESSION (45s -> 60s) -->
+        <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">TIME PROGRESSION · ISOMETRIC HOLDS</span>
+              <h2 id="timed-ex-title" class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Forearm Plank</h2>
+            </div>
+            <span id="timed-delta-badge" class="px-gutter-sm py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-mono text-mono-md tabular-nums shrink-0" data-design-text-token="mono-md">+15s (+33%)</span>
+          </header>
+
+          <!-- Exercise Selector Pills -->
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button type="button" data-timed-ex="plank" class="timed-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Forearm Plank</button>
+            <button type="button" data-timed-ex="wallsit" class="timed-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm hover:bg-dark-surface-container-high" data-design-text-token="label-sm">Wall Sit</button>
+            <button type="button" data-timed-ex="jacks" class="timed-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm hover:bg-dark-surface-container-high" data-design-text-token="label-sm">Jumping Jacks</button>
+          </div>
+
+          <!-- Baseline -> Current Comparison Strip -->
+          <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">INITIAL</span>
+              <span id="timed-initial" class="font-mono text-mono-md text-dark-on-surface tabular-nums" data-design-text-token="mono-md">45s</span>
+            </div>
+            <span class="material-symbols-outlined text-volt text-title-lg" aria-hidden="true">arrow_forward</span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">CURRENT</span>
+              <span id="timed-current" class="font-mono text-mono-md text-volt tabular-nums" data-design-text-token="mono-md">60s</span>
+            </div>
+            <div class="flex flex-col items-end">
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">TARGET GOAL</span>
+              <span id="timed-goal" class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">60s ✓</span>
+            </div>
+          </div>
+
+          <!-- SVG Time Progression Chart -->
+          <div class="w-full pt-gutter-xs">
+            <svg viewBox="0 0 320 120" class="w-full h-28 overflow-visible" aria-label="Time progression chart">
+              <!-- Target Goal Dashed Line -->
+              <line x1="16" y1="22" x2="304" y2="22" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" class="text-dark-outline"></line>
+              <!-- Baseline Grid Line -->
+              <line x1="16" y1="92" x2="304" y2="92" stroke="currentColor" stroke-width="1" class="text-dark-outline-variant"></line>
+
+              <!-- Progression Path -->
+              <polyline id="timed-chart-line" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="28,84 118,64 208,42 292,22" class="text-volt"></polyline>
+
+              <!-- Data Points -->
+              <circle cx="28" cy="84" r="5" fill="currentColor" class="text-dark-surface-container-high stroke-volt" stroke-width="2"></circle>
+              <circle cx="118" cy="64" r="5" fill="currentColor" class="text-dark-surface-container-high stroke-volt" stroke-width="2"></circle>
+              <circle cx="208" cy="42" r="5" fill="currentColor" class="text-dark-surface-container-high stroke-volt" stroke-width="2"></circle>
+              <circle cx="292" cy="22" r="6" fill="currentColor" class="text-volt"></circle>
+
+              <!-- Labels -->
+              <text x="28" y="110" text-anchor="middle" fill="currentColor" class="text-dark-on-surface-variant font-mono text-label-sm">Wk 1 (45s)</text>
+              <text x="118" y="110" text-anchor="middle" fill="currentColor" class="text-dark-on-surface-variant font-mono text-label-sm">Wk 2 (50s)</text>
+              <text x="208" y="110" text-anchor="middle" fill="currentColor" class="text-dark-on-surface-variant font-mono text-label-sm">Wk 3 (55s)</text>
+              <text x="292" y="110" text-anchor="middle" fill="currentColor" class="text-volt font-mono text-label-sm">Now (60s)</text>
+            </svg>
+          </div>
+        </section>
+
+        <!-- 2. REP-BASED EXERCISE PROGRESSION (10 -> 15 reps) -->
+        <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-tertiary" data-design-text-token="label-sm">REP PROGRESSION · STRENGTH</span>
+              <h2 id="rep-ex-title" class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Push-ups</h2>
+            </div>
+            <span id="rep-delta-badge" class="px-gutter-sm py-gutter-xs rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container font-mono text-mono-md tabular-nums shrink-0" data-design-text-token="mono-md">+5 reps (+50%)</span>
+          </header>
+
+          <!-- Rep Exercise Selector -->
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button type="button" data-rep-ex="pushups" class="rep-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Push-ups</button>
+            <button type="button" data-rep-ex="squats" class="rep-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm hover:bg-dark-surface-container-high" data-design-text-token="label-sm">Bulgarian Split Squat</button>
+          </div>
+
+          <!-- 4-Week Rep Volume Bars -->
+          <div class="grid grid-cols-4 gap-gutter-sm items-end pt-gutter-sm">
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <span class="font-mono text-label-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">3×10</span>
+              <div class="w-full h-12 rounded-sm bg-dark-surface-container-high"></div>
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Wk 1</span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <span class="font-mono text-label-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">3×12</span>
+              <div class="w-full h-16 rounded-sm bg-dark-tertiary-container"></div>
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Wk 2</span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <span class="font-mono text-label-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">3×14</span>
+              <div class="w-full h-20 rounded-sm bg-dark-secondary-container"></div>
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Wk 3</span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <span class="font-mono text-label-sm text-volt tabular-nums" data-design-text-token="label-sm">3×15</span>
+              <div class="w-full h-24 rounded-sm bg-dark-primary-container"></div>
+              <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">Now</span>
+            </div>
+          </div>
+
+          <footer class="rounded bg-dark-surface-container-low px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Session volume: 45 reps</span>
+            <span class="font-label text-label-sm text-dark-secondary tabular-nums" data-design-text-token="label-sm">Goal: 3×15 ✓</span>
+          </footer>
+        </section>
+
+        <!-- 3. SOLO ACTIVITIES ADHERENCE -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-dark-tertiary text-title-lg" aria-hidden="true">directions_walk</span>
+              <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">40-Min Brisk Walk</h2>
+            </div>
+            <span class="font-mono text-mono-md text-dark-tertiary tabular-nums" data-design-text-token="mono-md">3 / 3</span>
+          </div>
+          <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">120 min logged across Mon, Wed, Fri</p>
+          <div class="w-full h-2 rounded-full bg-dark-surface-container-high overflow-hidden">
+            <div class="h-full w-full rounded-full bg-dark-tertiary"></div>
+          </div>
+        </section>
+
+        <!-- 4. ROUTINE NOTES & CONSTRAINTS PROGRESS -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">ROUTINE NOTES &amp; CONSTRAINTS</span>
+              <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Weekly Adherence</h2>
+            </div>
+            <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">86%</span>
+          </header>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Walk after each meal</span>
+                <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">18 / 21</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full w-5/6 rounded-full bg-dark-primary-container"></div>
+              </div>
+            </div>
+
+            <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Avoided sugar in tea</span>
+                <span class="font-mono text-mono-md text-dark-tertiary tabular-nums" data-design-text-token="mono-md">6 / 7 Yes</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full w-5/6 rounded-full bg-dark-tertiary"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. ROUTINE LIFECYCLE: END DATE OR COMPLETE TO TREASURE VAULT -->
+        <section class="rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">ROUTINE MILESTONE</span>
+              <h2 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Strength &amp; Mobility</h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Started Nov 10 · 6 weeks active</p>
+            </div>
+            <span class="material-symbols-outlined text-volt text-headline-md" aria-hidden="true">workspace_premium</span>
+          </header>
+
+          <!-- Optional End Date Toggle -->
+          <div class="rounded bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+            <label class="flex items-center justify-between gap-gutter-md cursor-pointer">
+              <span class="font-label text-label-md text-dark-on-surface" data-design-text-token="label-md">Enable End Date</span>
+              <input id="end-date-toggle" type="checkbox" class="w-5 h-5 rounded bg-dark-surface-container border-dark-outline text-volt focus:ring-volt">
+            </label>
+            <div id="end-date-row" class="flex items-center justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant" hidden>
+              <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Target End Date</span>
+              <input type="date" value="2026-12-31" class="bg-transparent border-0 p-0 font-mono text-mono-md text-dark-primary tabular-nums focus:ring-0">
+            </div>
+          </div>
+
+          <!-- Complete Routine -> Treasure Vault -->
+          <button id="complete-routine-btn" type="button" class="w-full py-gutter-md rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:bg-dark-primary transition-colors duration-state-change ease-state-change">
+            Complete Routine
+          </button>
+
+          <div id="vault-confirm" class="rounded-md bg-dark-secondary-container text-dark-on-secondary-container p-gutter-md flex items-center justify-between gap-gutter-sm" hidden>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">Moved to Treasure Vault!</span>
+            <a href="../settings/Settings.html#treasure-vault" class="font-label text-label-sm underline shrink-0" data-design-text-token="label-sm">View Vault</a>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Shared Bottom Navigation (4 Tabs - No Player) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-dark-surface-container-lowest border-t border-dark-outline-variant px-page-margin py-gutter-sm z-20">
+      <div class="grid grid-cols-4 gap-gutter-xs">
+        <a href="../routine-schedule/RoutineSchedule.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-headline-md">calendar_today</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Routine</span>
+        </a>
+        <a href="../workout-builder/WorkoutBuilder.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-headline-md">fitness_center</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Builder</span>
+        </a>
+        <a href="ProgressTracker.html" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-primary">
+          <span class="material-symbols-outlined text-headline-md text-volt" style="font-variation-settings: &#39;FILL&#39; 1;">insights</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Progress</span>
+        </a>
+        <a href="../settings/Settings.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-headline-md">settings</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const rangeTabs = document.querySelectorAll('.range-tab');
+      rangeTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          rangeTabs.forEach(t => {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'range-tab px-gutter-md py-gutter-xs rounded-full text-dark-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:text-dark-on-surface';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'range-tab px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm transition-colors duration-state-change ease-state-change';
+        });
+      });
+
+      const timedData = {
+        plank: { title: 'Forearm Plank', delta: '+15s (+33%)', initial: '45s', current: '60s', goal: '60s ✓', points: '28,84 118,64 208,42 292,22' },
+        wallsit: { title: 'Wall Sit', delta: '+20s (+50%)', initial: '40s', current: '60s', goal: '60s ✓', points: '28,88 118,66 208,44 292,22' },
+        jacks: { title: 'Jumping Jacks', delta: '+15s (+50%)', initial: '30s', current: '45s', goal: '60s', points: '28,86 118,74 208,60 292,46' }
+      };
+
+      const timedPills = document.querySelectorAll('.timed-ex-pill');
+      timedPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          timedPills.forEach(p => {
+            p.className = 'timed-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm hover:bg-dark-surface-container-high';
+          });
+          pill.className = 'timed-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm';
+
+          const d = timedData[pill.dataset.timedEx];
+          if (d) {
+            document.getElementById('timed-ex-title').textContent = d.title;
+            document.getElementById('timed-delta-badge').textContent = d.delta;
+            document.getElementById('timed-initial').textContent = d.initial;
+            document.getElementById('timed-current').textContent = d.current;
+            document.getElementById('timed-goal').textContent = d.goal;
+            document.getElementById('timed-chart-line').setAttribute('points', d.points);
+          }
+        });
+      });
+
+      const repData = {
+        pushups: { title: 'Push-ups', delta: '+5 reps (+50%)' },
+        squats: { title: 'Bulgarian Split Squat', delta: '+4 reps (+50%)' }
+      };
+
+      const repPills = document.querySelectorAll('.rep-ex-pill');
+      repPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          repPills.forEach(p => {
+            p.className = 'rep-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-sm hover:bg-dark-surface-container-high';
+          });
+          pill.className = 'rep-ex-pill px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm';
+
+          const d = repData[pill.dataset.repEx];
+          if (d) {
+            document.getElementById('rep-ex-title').textContent = d.title;
+            document.getElementById('rep-delta-badge').textContent = d.delta;
+          }
+        });
+      });
+
+      const endDateToggle = document.getElementById('end-date-toggle');
+      const endDateRow = document.getElementById('end-date-row');
+      endDateToggle.addEventListener('change', () => {
+        endDateRow.hidden = !endDateToggle.checked;
+      });
+
+      const completeBtn = document.getElementById('complete-routine-btn');
+      const vaultConfirm = document.getElementById('vault-confirm');
+      completeBtn.addEventListener('click', () => {
+        completeBtn.textContent = 'Completed ✓';
+        completeBtn.disabled = true;
+        completeBtn.className = 'w-full py-gutter-md rounded-full bg-dark-surface-container-high text-dark-on-surface-variant border border-dark-outline-variant font-label text-label-lg';
+        vaultConfirm.hidden = false;
+      });
+    })();
+  </script>
+
+
+</body></html>
