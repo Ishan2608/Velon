@@ -79,9 +79,18 @@ app/src/main/java/com/example/
 
 ## Build the APK from the Command Line (No Android Studio Required)
 
-You do **not** need Android Studio or an emulator to build and install Velon. Everything can be done with lightweight command-line tools on Windows, macOS, or Linux.
+You do **not** need Android Studio or an emulator to build and install Velon. The repository is ready for **ZIP-to-APK**, **GitHub Actions cloud builds**, and **local CLI builds** on Windows, macOS, or Linux.
 
-> **No backend or API keys needed:** All user data stays locally on the device.
+> **No backend, API keys, or `local.properties` needed:** All user data stays locally on the device, `google-services.json` is optional (passthrough enabled), and `.env.example` requires no edits. Both `./gradlew` and `gradlew.bat` are included, and `debug.keystore.base64` is committed so `debug.keystore` can always be restored automatically when a ZIP/clone omits ignored files.
+
+### Quickest Ways to Turn This Code into an APK
+
+- **Cloud build (zero local installs — best for low-spec PCs):** Push/upload this repository to GitHub and the included [`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml) workflow automatically builds and uploads `app-debug.apk` as a downloadable artifact under the **Actions** tab (you can also trigger it manually via **Run workflow**).
+- **One-command local build** (once JDK 17 + Android SDK are installed below):
+  - **Linux / macOS:** `./build-apk.sh` *(add `--low-ram` for 4–8 GB machines, or `--release` with `KEYSTORE_PATH` / `STORE_PASSWORD` / `KEY_PASSWORD`)*
+  - **Windows (PowerShell):** `.\build-apk.ps1` *(add `-LowRam` or `-Release`)*
+
+---
 
 ### Step 1: Install Java (JDK 17)
 
@@ -162,12 +171,12 @@ This project uses `minSdk = 24`, `compileSdk = 37`, and `targetSdk = 37`. Run th
 
 ```bash
 sdkmanager --licenses
-sdkmanager "platform-tools" "platforms;android-37"
+sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 ```
 
-*(Type `y` and press Enter when prompted to accept licenses. Gradle will automatically download any exact build-tools version it needs during the first build.)*
+*(Type `y` and press Enter when prompted to accept licenses.)*
 
-> If `"platforms;android-37"` isn't listed yet in your channel, check available IDs with `sdkmanager --list | grep "platforms;android-"`.
+> If `"platforms;android-37.0"` isn't listed yet in your channel, check available IDs with `sdkmanager --list | grep "platforms;android-"`.
 
 ---
 
@@ -252,9 +261,9 @@ You don't need an emulator — install directly on any Android 7.0+ (API 24+) ph
 | `SDK location not found` | Confirm `ANDROID_HOME` is set (`echo $ANDROID_HOME` / `echo $env:ANDROID_HOME`) and points to the folder containing `platforms/` and `platform-tools/`, then reopen your terminal. |
 | `You have not accepted the license agreements` | Run `sdkmanager --licenses` and press `y` for all prompts. |
 | `Android Gradle plugin requires Java 17` / class version error | Check `java -version` and point `JAVA_HOME` to your JDK 17/21 installation. |
-| `Keystore file '.../debug.keystore' not found` | Complete **Step 5** above to decode `debug.keystore.base64` (or generate `debug.keystore` with `keytool`). |
-| `Permission denied: ./gradlew` (Linux/macOS) | Run `chmod +x gradlew` once from the repository root. |
-| Build fails with `OutOfMemoryError` | Run with `--no-daemon -Dorg.gradle.jvmargs="-Xmx1536m"` and close heavy apps (browsers/editors) while building. |
+| `Keystore file '.../debug.keystore' not found` | Run `./build-apk.sh` / `.\build-apk.ps1`, or complete **Step 5** above to decode `debug.keystore.base64` (or generate `debug.keystore` with `keytool`). |
+| `Permission denied: ./gradlew` (Linux/macOS) | Run `chmod +x gradlew build-apk.sh` once from the repository root. |
+| Build fails with `OutOfMemoryError` | Run with `./build-apk.sh --low-ram` (or `--no-daemon -Dorg.gradle.jvmargs="-Xmx1536m"`) and close heavy apps while building. |
 
 ---
 
