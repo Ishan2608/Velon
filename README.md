@@ -77,25 +77,184 @@ app/src/main/java/com/example/
 
 ---
 
-## Getting Started
+## Build the APK from the Command Line (No Android Studio Required)
 
-### Requirements
-- Android Studio (with AGP / Kotlin compatible toolchain)
-- JDK 11+
-- Android SDK (`minSdk = 24`, `targetSdk = 37`, `compileSdk = 37`)
+You do **not** need Android Studio or an emulator to build and install Velon. Everything can be done with lightweight command-line tools on Windows, macOS, or Linux.
 
-### Build & Run
-1. Open the repository in Android Studio, or build from the command line:
-   ```bash
-   ./gradlew :app:assembleDebug
-   ```
-2. Run unit tests:
-   ```bash
-   ./gradlew :app:testDebugUnitTest
-   ```
-3. Install and launch on an Android 7.0+ (API 24+) device or emulator.
+> **No backend or API keys needed:** All user data stays locally on the device.
 
-> **Note:** No backend server, account, or API keys are required—all user data stays on device.
+### Step 1: Install Java (JDK 17)
+
+Gradle 9 / Android Gradle Plugin 9 requires **JDK 17 or 21** to run the build tools (even though the app code targets Java 11).
+
+- **Recommended:** Download **Eclipse Temurin JDK 17** from [adoptium.net](https://adoptium.net/).
+- **Linux (Ubuntu/Debian):**
+  ```bash
+  sudo apt update && sudo apt install -y openjdk-17-jdk unzip curl
+  ```
+- **macOS (Homebrew):**
+  ```bash
+  brew install openjdk@17
+  ```
+- **Windows (winget):**
+  ```powershell
+  winget install EclipseAdoptium.Temurin.17.JDK
+  ```
+
+Verify Java is installed (you should see version `17.x.x` or `21.x.x`):
+```bash
+java -version
+```
+
+---
+
+### Step 2: Install Android Command-Line Tools Only
+
+Download only the **Command line tools only** ZIP (~150 MB) from [developer.android.com/studio#command-tools](https://developer.android.com/studio#command-tools) — scroll down past the big Android Studio download button to the **Command line tools only** section and grab the ZIP for your OS.
+
+Unzip it into the exact `cmdline-tools/latest/` folder structure expected by Android's `sdkmanager`:
+
+**Linux / macOS:**
+```bash
+mkdir -p "$HOME/Android/Sdk/cmdline-tools"
+unzip commandlinetools-*.zip -d "$HOME/Android/Sdk/cmdline-tools"
+mv "$HOME/Android/Sdk/cmdline-tools/cmdline-tools" "$HOME/Android/Sdk/cmdline-tools/latest"
+```
+
+**Windows (PowerShell):**
+```powershell
+New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\Android\Sdk\cmdline-tools"
+Expand-Archive -Path "$HOME\Downloads\commandlinetools-win-*.zip" -DestinationPath "$env:LOCALAPPDATA\Android\Sdk\cmdline-tools"
+Rename-Item "$env:LOCALAPPDATA\Android\Sdk\cmdline-tools\cmdline-tools" "latest"
+```
+
+> **Important:** Make sure the file `sdkmanager` (or `sdkmanager.bat`) ends up at `.../Android/Sdk/cmdline-tools/latest/bin/sdkmanager` — **not** `cmdline-tools/cmdline-tools/bin/`.
+
+---
+
+### Step 3: Set Environment Variables
+
+Add `ANDROID_HOME` and update `PATH` so Gradle and your terminal can find the SDK and `adb`.
+
+**Linux / macOS** (add to `~/.bashrc` or `~/.zshrc`, then run `source ~/.bashrc` or reopen your terminal):
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+```
+
+**Windows (PowerShell — run once for your user account, then reopen PowerShell):**
+```powershell
+[Environment]::SetEnvironmentVariable("ANDROID_HOME", "$env:LOCALAPPDATA\Android\Sdk", "User")
+$oldPath = [Environment]::GetEnvironmentVariable("Path", "User")
+[Environment]::SetEnvironmentVariable("Path", "$env:LOCALAPPDATA\Android\Sdk\cmdline-tools\latest\bin;$env:LOCALAPPDATA\Android\Sdk\platform-tools;$oldPath", "User")
+```
+
+Verify `sdkmanager` works:
+```bash
+sdkmanager --version
+```
+
+---
+
+### Step 4: Accept Licenses & Install the Required SDK
+
+This project uses `minSdk = 24`, `compileSdk = 37`, and `targetSdk = 37`. Run these two commands to accept Android licenses and download the SDK platform and `adb`:
+
+```bash
+sdkmanager --licenses
+sdkmanager "platform-tools" "platforms;android-37"
+```
+
+*(Type `y` and press Enter when prompted to accept licenses. Gradle will automatically download any exact build-tools version it needs during the first build.)*
+
+> If `"platforms;android-37"` isn't listed yet in your channel, check available IDs with `sdkmanager --list | grep "platforms;android-"`.
+
+---
+
+### Step 5: Ensure `debug.keystore` Exists in the Project Root
+
+This project's debug build signs APKs with `debug.keystore` in the repository root (password `android`, alias `androiddebugkey`). If `debug.keystore` is not already present (some clones only include `debug.keystore.base64`):
+
+**Linux / macOS:**
+```bash
+base64 -d debug.keystore.base64 > debug.keystore
+```
+
+**Windows (PowerShell):**
+```powershell
+[IO.File]::WriteAllBytes("debug.keystore", [Convert]::FromBase64String((Get-Content debug.keystore.base64 -Raw)))
+```
+
+*(If `debug.keystore.base64` is missing or empty, you can generate your own debug keystore with `keytool` — it comes included with JDK 17:)*
+```bash
+keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+```
+
+---
+
+### Step 6: Build the APK
+
+From the repository root folder:
+
+**Linux / macOS:**
+```bash
+chmod +x gradlew
+./gradlew :app:assembleDebug
+```
+
+**Windows (PowerShell / Command Prompt):**
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+- **First build takes several minutes:** Gradle automatically downloads **Gradle 9.3.1** and all dependencies into your user cache. Subsequent builds are much faster.
+- **Output APK location:**
+  ```text
+  app/build/outputs/apk/debug/app-debug.apk
+  ```
+
+#### Low-RAM Machines
+If your computer has limited memory (e.g., 4–8 GB RAM) and the build runs out of memory or slows down your system, pass a smaller memory cap and turn off the background daemon:
+```bash
+./gradlew :app:assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx1536m"
+```
+*(On Windows, use `.\gradlew.bat` instead of `./gradlew`.)*
+
+---
+
+### Step 7: Install the APK on Your Android Phone
+
+You don't need an emulator — install directly on any Android 7.0+ (API 24+) phone:
+
+- **Option A — Simple copy:** Copy `app/build/outputs/apk/debug/app-debug.apk` to your phone (USB file transfer, Drive, etc.), tap it in your phone's file manager, and allow "Install unknown apps" if prompted.
+- **Option B — Via USB & `adb`:**
+  1. On your phone, go to **Settings → About phone** and tap **Build number** 7 times to enable Developer options.
+  2. Go to **Settings → System → Developer options** and enable **USB debugging**.
+  3. Plug your phone in via USB, approve the prompt on the phone, and run:
+     ```bash
+     adb devices
+     adb install -r app/build/outputs/apk/debug/app-debug.apk
+     ```
+
+---
+
+### Optional: Run Unit Tests
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+---
+
+### Common CLI Troubleshooting
+
+| Error | Fix |
+|---|---|
+| `SDK location not found` | Confirm `ANDROID_HOME` is set (`echo $ANDROID_HOME` / `echo $env:ANDROID_HOME`) and points to the folder containing `platforms/` and `platform-tools/`, then reopen your terminal. |
+| `You have not accepted the license agreements` | Run `sdkmanager --licenses` and press `y` for all prompts. |
+| `Android Gradle plugin requires Java 17` / class version error | Check `java -version` and point `JAVA_HOME` to your JDK 17/21 installation. |
+| `Keystore file '.../debug.keystore' not found` | Complete **Step 5** above to decode `debug.keystore.base64` (or generate `debug.keystore` with `keytool`). |
+| `Permission denied: ./gradlew` (Linux/macOS) | Run `chmod +x gradlew` once from the repository root. |
+| Build fails with `OutOfMemoryError` | Run with `--no-daemon -Dorg.gradle.jvmargs="-Xmx1536m"` and close heavy apps (browsers/editors) while building. |
 
 ---
 
