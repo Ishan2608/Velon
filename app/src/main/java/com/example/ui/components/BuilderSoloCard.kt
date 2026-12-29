@@ -57,7 +57,6 @@ fun BuilderSoloCard(
     val context = LocalContext.current
     val is24h = remember(context) { DateFormat.is24HourFormat(context) }
     val tracks = remember(solo.musicTracksJson) { decodeMusicTracks(solo.musicTracksJson) }
-    val daysLabel = solo.assignedDaysCsv.replace(",", " · ").uppercase().ifBlank { "ANY DAY" }
     val timeLabel = if (is24h) solo.reminderTime else formatTime12Hour(solo.reminderTime)
 
     VelonCard(modifier = modifier.testTag("builder_solo_card_${solo.id}")) {
@@ -76,29 +75,18 @@ fun BuilderSoloCard(
                         .padding(end = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = if (assignedRoutine != null) c.secondaryContainer else c.tertiaryContainer,
                     ) {
                         Text(
-                            text = daysLabel,
+                            text = assignedRoutine?.name ?: "Standalone",
                             style = MaterialTheme.typography.labelSmall,
-                            color = c.tertiary,
+                            color = if (assignedRoutine != null) c.onSecondaryContainer else c.onTertiaryContainer,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
-                        Surface(
-                            shape = CircleShape,
-                            color = if (assignedRoutine != null) c.secondaryContainer else c.tertiaryContainer,
-                        ) {
-                            Text(
-                                text = assignedRoutine?.name ?: "Standalone",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (assignedRoutine != null) c.onSecondaryContainer else c.onTertiaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
                     }
 
                     Text(

@@ -45,7 +45,7 @@ Throughout this specification, concrete names appear **only** inside:
 
 ### System Capabilities, Persistence & Build Tooling
 - **Local persistence:** Room SQLite (`velon.db`, **schema v8**, **13 tables**) + Jetpack DataStore (`velon_prefs`). No cloud backend or accounts.
-- **Reminders:** `AlarmManager` (`RTC_WAKEUP`) + `BroadcastReceiver` (`ReminderReceiver`, `exported="false"`) + notification channel (`velon_reminders`). Supports active routines, workouts, workout flows, and both routine-assigned and standalone solo activities.
+- **Reminders:** `AlarmManager` (`RTC_WAKEUP`) + `BroadcastReceiver` (`ReminderReceiver`, `exported="false"`) + notification channel (`velon_reminders`). Supports active routines' workouts and both routine-assigned and standalone solo activities (Flows do not schedule separate reminders).
 - **Permissions:** `POST_NOTIFICATIONS` (runtime permission on Android 13+).
 - **Local audio access:** Android Storage Access Framework (`ActivityResultContracts.OpenMultipleDocuments()` with `audio/*`) with persisted URI read permissions where supported. Zero broad storage permissions.
 - **Backup I/O:** JSON export/import via document picker / sharing (`VelonBackupHelper`, backward-compatible with older backups).
@@ -116,7 +116,7 @@ Velon has **13 active screens** wired into Navigation Compose (`NavHost`), start
   - Header with Back & Delete Routine confirmation.
   - Routine name, Start Date picker, End Date toggle + Target End Date picker (`>= startDateIso`).
   - **Assigned Workouts:** Reorder (`routineSortOrder`), inline weekday toggles, reminder time picker, tag display/picker, unassign (`routineId = 0L`), Create New Workout, Assign Existing Workout.
-  - **Workout Flows:** List with sequence strips, edit/delete, `+ Create Flow` (`FlowEditorDialog`).
+  - **Auto-Play Flows:** Optional back-to-back auto-play helper with sequence strips, edit/delete, `+ Create Flow` (`FlowEditorDialog`). Flows do **not** have their own weekday schedule, reminder time, or session logs; they derive eligible days from their member workouts' schedules and each workout still logs individually.
   - **Solo Activities:** Add solo assigned to this routine (`add_exercise/solo` with `targetSoloRoutineId = currentRoutine.id`).
   - **Daily Notes & Constraints:** Create/edit/delete constraint definitions (`counter` with target 1–30, `yesno`, or `Daily Note` text). Copy clarifies: *"Counter targets, Yes/No check-ins, or notes — reset every day."* Preview reflects **today's** real log status from `noteDailyLogs`.
 
@@ -127,7 +127,8 @@ Velon has **13 active screens** wired into Navigation Compose (`NavHost`), start
 - **Top Segmented Tabs:** **`Workouts`** | **`Solo Activities`**
 - **Workouts Tab:**
   - Ordered list of all workouts (routine-assigned and unassigned `routineId = 0L`).
-  - Each card shows title, description, **Tag**, routine name (or Unassigned), weekdays, estimated minutes, exercise count, loop count, reorder controls, **Play**, **circular pencil Edit icon button** (`Icons.Filled.Edit`, `48.dp` touch target — no `"Edit"` text label), and **Delete**.
+  - Each card shows **Tag**, title, rounds/loops/estimated minutes, description (or fallback), direct long-press drag-and-drop reordering (no separate Order mode button), **Play**, **circular pencil Edit icon button** (`Icons.Filled.Edit`, `48.dp` touch target — no `"Edit"` text label), and **Delete**.
+  - **Does NOT show scheduled weekdays** on workout cards — performing a workout on specific days is a Routine scheduling concern shown inside Routine Details / Routine Setup.
 - **Solo Activities Tab (`BuilderSoloCard`):**
   - Lists **all** solo activities—both **Standalone** (`routineId = 0L`) and **routine-assigned**.
   - Allows quick Play (with music prompt if tracks exist), Log/Done toggle, assigning/moving between Standalone and any active routine, Edit (name/duration/days/reminder/music), and Delete.
@@ -180,7 +181,7 @@ Velon has **13 active screens** wired into Navigation Compose (`NavHost`), start
 - **Overview 2-Column Row (Equal Height):**
   - Row uses `Modifier.height(IntrinsicSize.Max)` and both cards use `Modifier.weight(1f).fillMaxHeight()` with `SpaceBetween` internal columns so **Weekly Goal** and **Active Time** **always match heights evenly**.
   - **Weekly Goal Card:** `weeklySessionsDone / weeklySessionsGoal`, progress bar, `Main only` label, and manual `−` / `+` override buttons.
-  - **Active Time Card:** Total minutes (scaled by timeframe) and delta/status footer.
+  - **Active Time Card:** Real sum of logged `session_logs` durations filtered strictly by the active timeframe (`4W` = last 28 days, `3M` = last 90 days, `All` = all time) — never multiplied — with real period comparison or session count footer.
 - **Track Your Values Section (`TrackYourValuesCard` — Freeform Custom Metric Tracking):**
   - Positioned directly under the overview row.
   - Allows users to create **any custom metric** (`name` required, `unit` optional—e.g., placeholder hints like `"e.g. Push-ups, Body Weight"` / `"e.g. reps, kg, min, km"`).
@@ -327,7 +328,7 @@ Indexed on `valueId`.
 8. **Active Player Phase Machine:**
    - Starts in `PREPARE` (5s, main headline **`"Get Ready"`**) → `WORK` (`timed` countdown or `reps` set tracker) → `BREAK` / `SET BREAK` / `ROUND BREAK` (headline `"NEXT: {exercise}"` or next Flow workout) → next step or Flow auto-advance or `summary`.
 9. **Reminders (`VelonReminderScheduler`):**
-   - Schedules the single earliest upcoming alarm across active routines' workouts, valid flows, assigned solos, and **standalone solos** (`routineId = 0L`), searching up to 366 days ahead and rescheduling via `goAsync()` after each trigger.
+   - Schedules the single earliest upcoming alarm across active routines' workouts, assigned solos, and **standalone solos** (`routineId = 0L`), searching up to 366 days ahead and rescheduling via `goAsync()` after each trigger. (Flows do not schedule separate alarms.)
 10. **Backup Export/Import (`VelonBackupHelper`):**
     - JSON (`app: "Velon"`, `version: 1`) containing all **13** Room table arrays: `routines`, `workouts`, `rounds`, `exercises`, `soloActivities`, `notes`, `noteDailyLogs`, `quotes`, `flows`, `progressEntries`, `sessionLogs`, `trackedValues`, `trackedValueEntries`. Newer arrays are imported conditionally for full backward compatibility with older backup files.
 

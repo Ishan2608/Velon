@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,13 +146,13 @@ fun RoutineDetailsScreen(
     }
 
     val dayFlows = routineFlows.filter { flow ->
-        flow.isScheduledOn(state.selectedDay) &&
-            flow.orderedWorkoutIds().any { it in workoutsById }
+        val flowWorkouts = flow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
+        flowWorkouts.size >= 2 && flowWorkouts.all { it.isScheduledOn(state.selectedDay) }
     }
     val dayWorkouts = routineWorkouts.filter { it.isScheduledOn(state.selectedDay) }
     val daySolos = routineSolos.filter { it.assignedDaysCsv.isScheduledOnDay(state.selectedDay) }
-    val totalSessionsToday = dayFlows.size + dayWorkouts.size + daySolos.size
-    val dayReminderTime = dayFlows.firstOrNull()?.reminderTime ?: dayWorkouts.firstOrNull()?.reminderTime ?: "07:30"
+    val totalSessionsToday = dayWorkouts.size + daySolos.size
+    val dayReminderTime = dayWorkouts.firstOrNull()?.reminderTime ?: daySolos.firstOrNull()?.reminderTime ?: "07:30"
 
     val activeQuote = state.quotes.firstOrNull { it.id == state.prefs.activeQuoteId }
         ?: state.quotes.firstOrNull()
@@ -419,72 +424,126 @@ fun RoutineDetailsScreen(
 
                     dayFlows.forEach { flow ->
                         val flowWorkouts = flow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
-                        val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first }
-                        VelonCard {
+                        val breakSec = flow.breakBetweenWorkoutsSec.coerceIn(0, 600)
+                        val totalBreakMin = if (flowWorkouts.size >= 2) (breakSec * (flowWorkouts.size - 1)) / 60 else 0
+                        val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
+                        val dashColor = c.primary.copy(alpha = 0.45f)
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawBehind {
+                                    drawRoundRect(
+                                        color = dashColor,
+                                        cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                                        style = Stroke(
+                                            width = 1.5.dp.toPx(),
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f),
+                                        ),
+                                    )
+                                }
+                                .testTag("details_flow_bundle_${flow.id}"),
+                            shape = RoundedCornerShape(18.dp),
+                            color = c.primaryContainer.copy(alpha = 0.14f),
+                        ) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Text(
-                                                text = "AUTO FLOW",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = c.secondary,
-                                            )
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = c.primaryContainer,
-                                            ) {
-                                                Text(
-                                                    text = "${flowWorkouts.size} Parts",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = c.onPrimaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text = flow.name,
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            color = c.onSurface,
-                                        )
-                                        Text(
-                                            text = "Runs in order automatically · ~$totalFlowMin min total",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = c.onSurfaceVariant,
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(c.primaryContainer)
-                                            .clickable { onPlayFlow(flow) }
-                                            .testTag("play_flow_${flow.id}"),
-                                        contentAlignment = Alignment.Center,
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = "Start ${flow.name} flow",
-                                            tint = c.onPrimaryContainer,
-                                            modifier = Modifier.size(28.dp),
+                                            imageVector = Icons.Filled.Repeat,
+                                            contentDescription = null,
+                                            tint = c.primary,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "AUTO-PLAY BUNDLE",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = c.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = c.surfaceContainerHigh,
+                                    ) {
+                                        Text(
+                                            text = if (breakSec > 0) "${flowWorkouts.size} workouts · ${breakSec}s rest" else "${flowWorkouts.size} back-to-back",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = c.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            maxLines = 1,
                                         )
                                     }
                                 }
 
-                                FlowSequenceStrip(workouts = flowWorkouts)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = flow.name,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = c.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "Shortcut to play your workouts in order · ~$totalFlowMin min",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.onSurfaceVariant,
+                                        )
+                                    }
+                                    Surface(
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(CircleShape)
+                                            .clickable { onPlayFlow(flow) }
+                                            .testTag("play_flow_${flow.id}"),
+                                        shape = CircleShape,
+                                        color = c.primaryContainer,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.PlayArrow,
+                                                contentDescription = "Auto-play ${flow.name}",
+                                                tint = c.onPrimaryContainer,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = "Play Flow",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = c.onPrimaryContainer,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                FlowSequenceStrip(
+                                    workouts = flowWorkouts,
+                                    breakBetweenSec = breakSec,
+                                )
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -492,8 +551,8 @@ fun RoutineDetailsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = flow.assignedDaysCsv.replace(",", " · "),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "Logs each workout below individually",
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = c.onSurfaceVariant,
                                     )
                                     Text(
@@ -509,6 +568,15 @@ fun RoutineDetailsScreen(
                                 }
                             }
                         }
+                    }
+
+                    if (dayFlows.isNotEmpty() && dayWorkouts.isNotEmpty()) {
+                        Text(
+                            text = "INDIVIDUAL WORKOUTS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                        )
                     }
 
                     dayWorkouts.forEach { workout ->

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +83,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,6 +91,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.PlayerStep
 import com.example.data.WorkoutEntity
 import com.example.ui.components.StylizedTimerRing
@@ -112,6 +121,8 @@ fun ActivePlayerScreen(
     onCompleteWorkout: (durationSec: Int, repsLogged: Int) -> Unit,
     flowLabel: String? = null,
     nextFlowWorkoutTitle: String? = null,
+    flowBreakAfterSec: Int = 0,
+    skipInitialPrepare: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onExit)
@@ -157,42 +168,86 @@ fun ActivePlayerScreen(
         return
     }
 
-    var currentStepIndex by remember { mutableIntStateOf(0) }
+    val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var currentStepIndex by rememberSaveable { mutableIntStateOf(0) }
     val currentStep = steps[currentStepIndex.coerceIn(0, steps.lastIndex)]
     val nextStep = steps.getOrNull(currentStepIndex + 1)
 
     // Start with a 5-second Prepare delay so user can press Play and get into position
-    var isPreparePhase by remember { mutableStateOf(true) }
-    var viewMode by remember(currentStepIndex) {
+    // (skipped when continuing from a Flow workout break so the break duration is exact)
+    var isPreparePhase by rememberSaveable { mutableStateOf(!skipInitialPrepare) }
+    var isBreakPhase by rememberSaveable { mutableStateOf(false) }
+    var isRoundBreakPhase by rememberSaveable { mutableStateOf(false) }
+    var isWorkoutBreakPhase by rememberSaveable { mutableStateOf(false) }
+    var isRepSetBreak by rememberSaveable { mutableStateOf(false) }
+    var isPaused by rememberSaveable { mutableStateOf(false) }
+    var isWideMode by rememberSaveable { mutableStateOf(false) }
+
+    var viewMode by rememberSaveable {
         mutableStateOf(
             if (currentStepIndex == 0 && isPreparePhase) "timed"
             else if (currentStep.exercise.type == "reps") "reps"
             else "timed"
         )
     }
-    var isBreakPhase by remember(currentStepIndex) { mutableStateOf(false) }
-    var isRoundBreakPhase by remember(currentStepIndex) { mutableStateOf(false) }
-    var isRepSetBreak by remember(currentStepIndex) { mutableStateOf(false) }
-    var isPaused by remember { mutableStateOf(false) }
-    var isWideMode by remember { mutableStateOf(false) }
+    var lastViewModeStepIndex by rememberSaveable { mutableIntStateOf(currentStepIndex) }
+    LaunchedEffect(currentStepIndex) {
+        if (lastViewModeStepIndex != currentStepIndex) {
+            lastViewModeStepIndex = currentStepIndex
+            viewMode = if (currentStep.exercise.type == "reps") "reps" else "timed"
+        }
+    }
 
-    val phaseTotalSeconds = remember(currentStepIndex, isPreparePhase, isBreakPhase, isRoundBreakPhase, isRepSetBreak) {
+    val phaseTotalSeconds = remember(currentStepIndex, isPreparePhase, isBreakPhase, isRoundBreakPhase, isWorkoutBreakPhase, isRepSetBreak, flowBreakAfterSec) {
         when {
             isPreparePhase -> PREPARE_DURATION_SEC
+            isWorkoutBreakPhase -> flowBreakAfterSec.coerceAtLeast(1)
             isRoundBreakPhase -> currentStep.roundBreakAfterSec.coerceAtLeast(1)
             isBreakPhase || isRepSetBreak -> currentStep.exercise.breakSec.coerceAtLeast(1)
             else -> currentStep.exercise.workSec.coerceAtLeast(5)
         }
     }
-    var remainingSeconds by remember(currentStepIndex, isPreparePhase, isBreakPhase, isRoundBreakPhase, isRepSetBreak) {
-        mutableIntStateOf(phaseTotalSeconds)
+    val phaseKey = "$currentStepIndex|$isPreparePhase|$isBreakPhase|$isRoundBreakPhase|$isWorkoutBreakPhase|$isRepSetBreak|$phaseTotalSeconds"
+    var savedPhaseKey by rememberSaveable { mutableStateOf(phaseKey) }
+    var remainingSeconds by rememberSaveable { mutableIntStateOf(phaseTotalSeconds) }
+    LaunchedEffect(phaseKey) {
+        if (savedPhaseKey != phaseKey) {
+            savedPhaseKey = phaseKey
+            remainingSeconds = phaseTotalSeconds
+        }
     }
 
-    var totalElapsedSec by remember { mutableIntStateOf(0) }
-    var totalRepsLogged by remember { mutableIntStateOf(0) }
-    var currentReps by remember(currentStepIndex) { mutableIntStateOf(currentStep.exercise.targetReps.coerceAtLeast(1)) }
-    var completedSets by remember(currentStepIndex) { mutableStateOf<Set<Int>>(emptySet()) }
-    var setRepsMap by remember(currentStepIndex) { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var totalElapsedSec by rememberSaveable { mutableIntStateOf(0) }
+    var totalRepsLogged by rememberSaveable { mutableIntStateOf(0) }
+    var currentReps by rememberSaveable { mutableIntStateOf(currentStep.exercise.targetReps.coerceAtLeast(1)) }
+    var lastRepsStepIndex by rememberSaveable { mutableIntStateOf(currentStepIndex) }
+    var completedSetsCsv by rememberSaveable { mutableStateOf("") }
+    var setRepsCsv by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(currentStepIndex) {
+        if (lastRepsStepIndex != currentStepIndex) {
+            lastRepsStepIndex = currentStepIndex
+            currentReps = currentStep.exercise.targetReps.coerceAtLeast(1)
+            completedSetsCsv = ""
+            setRepsCsv = ""
+        }
+    }
+
+    val completedSets: Set<Int> = remember(completedSetsCsv) {
+        completedSetsCsv.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+    }
+    val setRepsMap: Map<Int, Int> = remember(setRepsCsv) {
+        setRepsCsv.split(",").mapNotNull { pair ->
+            val parts = pair.split(":")
+            if (parts.size == 2) {
+                val k = parts[0].toIntOrNull()
+                val v = parts[1].toIntOrNull()
+                if (k != null && v != null) k to v else null
+            } else null
+        }.toMap()
+    }
 
     val tickToneGenerator = remember {
         try {
@@ -262,8 +317,9 @@ fun ActivePlayerScreen(
         val setsTotal = currentStep.exercise.sets.coerceAtLeast(1)
         val repsForSet = currentReps.coerceAtLeast(0)
         val updatedSets = completedSets + setNum
-        completedSets = updatedSets
-        setRepsMap = setRepsMap + (setNum to repsForSet)
+        val updatedMap = setRepsMap + (setNum to repsForSet)
+        completedSetsCsv = updatedSets.sorted().joinToString(",")
+        setRepsCsv = updatedMap.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
         totalRepsLogged += repsForSet
 
         val hasMoreSets = updatedSets.size < setsTotal
@@ -281,8 +337,10 @@ fun ActivePlayerScreen(
     fun uncompleteRepSet(setNum: Int) {
         if (!completedSets.contains(setNum)) return
         val removedReps = setRepsMap[setNum] ?: 0
-        completedSets = completedSets - setNum
-        setRepsMap = setRepsMap - setNum
+        val updatedSets = completedSets - setNum
+        val updatedMap = setRepsMap - setNum
+        completedSetsCsv = updatedSets.sorted().joinToString(",")
+        setRepsCsv = updatedMap.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
         totalRepsLogged = (totalRepsLogged - removedReps).coerceAtLeast(0)
     }
 
@@ -296,10 +354,16 @@ fun ActivePlayerScreen(
             finishRepSetBreak()
             return
         }
+        if (isWorkoutBreakPhase) {
+            playToneCue(260)
+            onCompleteWorkout(totalElapsedSec.coerceAtLeast(60), totalRepsLogged)
+            return
+        }
         if (allowRoundBreak && !isRoundBreakPhase && currentStep.roundBreakAfterSec > 0 && currentStepIndex < steps.lastIndex) {
             playToneCue()
             isBreakPhase = false
             isRoundBreakPhase = true
+            isWorkoutBreakPhase = false
             isRepSetBreak = false
             viewMode = "timed"
             return
@@ -310,7 +374,15 @@ fun ActivePlayerScreen(
             isPreparePhase = false
             isBreakPhase = false
             isRoundBreakPhase = false
+            isWorkoutBreakPhase = false
             isRepSetBreak = false
+        } else if (flowBreakAfterSec > 0) {
+            playToneCue()
+            isBreakPhase = false
+            isRoundBreakPhase = false
+            isRepSetBreak = false
+            isWorkoutBreakPhase = true
+            viewMode = "timed"
         } else {
             playToneCue(260)
             onCompleteWorkout(totalElapsedSec.coerceAtLeast(60), totalRepsLogged)
@@ -319,6 +391,11 @@ fun ActivePlayerScreen(
 
     fun previousStep() {
         if (isPreparePhase) return
+        if (isWorkoutBreakPhase) {
+            isWorkoutBreakPhase = false
+            viewMode = if (currentStep.exercise.type == "reps") "reps" else "timed"
+            return
+        }
         if (isRepSetBreak) {
             finishRepSetBreak()
             return
@@ -328,12 +405,13 @@ fun ActivePlayerScreen(
             isPreparePhase = false
             isBreakPhase = false
             isRoundBreakPhase = false
+            isWorkoutBreakPhase = false
             isRepSetBreak = false
         }
     }
 
     // Live countdown ticker
-    LaunchedEffect(isPaused, currentStepIndex, isPreparePhase, isBreakPhase, isRoundBreakPhase, isRepSetBreak, viewMode) {
+    LaunchedEffect(isPaused, currentStepIndex, isPreparePhase, isBreakPhase, isRoundBreakPhase, isWorkoutBreakPhase, isRepSetBreak, viewMode) {
         while (!isPaused) {
             delay(1000L)
             if (!isPreparePhase) {
@@ -351,7 +429,13 @@ fun ActivePlayerScreen(
                     playToneCue(260)
                     when {
                         isPreparePhase -> finishPreparePhase()
+                        isWorkoutBreakPhase -> onCompleteWorkout(totalElapsedSec.coerceAtLeast(60), totalRepsLogged)
                         isRepSetBreak -> finishRepSetBreak()
+                        currentStepIndex == steps.lastIndex && flowBreakAfterSec > 0 -> {
+                            isBreakPhase = false
+                            isRoundBreakPhase = false
+                            isWorkoutBreakPhase = true
+                        }
                         !isBreakPhase && !isRoundBreakPhase && currentStep.exercise.breakSec > 0 -> isBreakPhase = true
                         !isRoundBreakPhase && currentStep.roundBreakAfterSec > 0 && currentStepIndex < steps.lastIndex -> {
                             isBreakPhase = false
@@ -380,12 +464,13 @@ fun ActivePlayerScreen(
         label = "timerRing",
     )
 
-    val isAnyBreak = isBreakPhase || isRoundBreakPhase || isRepSetBreak
+    val isAnyBreak = isBreakPhase || isRoundBreakPhase || isWorkoutBreakPhase || isRepSetBreak
     val setsTotalForLabel = currentStep.exercise.sets.coerceAtLeast(1)
     val nextSetForLabel = (1..setsTotalForLabel).firstOrNull { !completedSets.contains(it) } ?: setsTotalForLabel
 
     val phaseLabel = when {
         isPreparePhase -> "PREPARE"
+        isWorkoutBreakPhase -> "WORKOUT BREAK"
         isRoundBreakPhase -> "ROUND BREAK"
         isRepSetBreak -> "SET BREAK"
         isBreakPhase -> "BREAK"
@@ -413,9 +498,11 @@ fun ActivePlayerScreen(
     )
     val ringSublabel = when {
         isPreparePhase -> if (flowLabel != null) workout.title else "Breathe & settle in"
+        isWorkoutBreakPhase -> "Next: ${nextFlowWorkoutTitle ?: "Next Workout"}"
         isRoundBreakPhase -> "Next: ${nextStep?.roundTitle ?: nextFlowWorkoutTitle ?: "Finish"}"
         isRepSetBreak -> "Next: Set $nextSetForLabel of $setsTotalForLabel"
         isBreakPhase -> nextStep?.exercise?.name ?: nextFlowWorkoutTitle ?: "Finish soon"
+        currentStepIndex == steps.lastIndex && flowBreakAfterSec > 0 -> "${flowBreakAfterSec}s workout break next"
         currentStep.roundBreakAfterSec > 0 && currentStep.exercise.breakSec == 0 -> "${currentStep.roundBreakAfterSec}s round break"
         else -> "${currentStep.exercise.breakSec}s break next"
     }
@@ -424,12 +511,14 @@ fun ActivePlayerScreen(
     // when Break timer is on, show "NEXT: {exercise}" below the timer
     val displayHeadline = when {
         isPreparePhase -> "Get Ready"
+        isWorkoutBreakPhase -> "NEXT: ${nextFlowWorkoutTitle ?: "Next Workout"}"
         isRepSetBreak -> "NEXT: ${currentStep.exercise.name}"
         isBreakPhase || isRoundBreakPhase -> "NEXT: ${nextStep?.exercise?.name ?: nextFlowWorkoutTitle ?: "Complete Session"}"
         else -> currentStep.exercise.name
     }
     val displaySubtitle = when {
         isPreparePhase -> "Starting in ${remainingSeconds}s · Get into position"
+        isWorkoutBreakPhase -> "Rest between workouts · Starts automatically"
         isRepSetBreak -> "Set $nextSetForLabel of $setsTotalForLabel · ${currentStep.exercise.targetReps} reps"
         isRoundBreakPhase -> if (nextStep != null) "Round ${nextStep.roundIndex}: ${nextStep.roundTitle}" else if (nextFlowWorkoutTitle != null) "Next workout starts automatically" else "Final break"
         isBreakPhase -> if (nextStep != null) {
@@ -616,14 +705,41 @@ fun ActivePlayerScreen(
         val isNaturalLandscape = maxWidth > maxHeight && maxWidth >= 560.dp
         val useLandscapeLayout = isNaturalLandscape || (isWideMode && maxWidth >= 560.dp)
 
+        // Hide status bar (time, battery, wifi) and navigation bar (Home, Back, Recents) in landscape
+        DisposableEffect(useLandscapeLayout, view, lifecycleOwner) {
+            val window = (context as? Activity)?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+            fun applyImmersive(enabled: Boolean) {
+                controller ?: return
+                if (enabled) {
+                    controller.systemBarsBehavior =
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                } else {
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            applyImmersive(useLandscapeLayout)
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME && useLandscapeLayout) {
+                    applyImmersive(true)
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                applyImmersive(false)
+            }
+        }
+
         if (useLandscapeLayout) {
             // Non-scrolling 4-zone Landscape Layout:
             // [Vertical Progress] | [Mode Icons + Workout Info] | [Main Timer / Rep Stage] | [Controls + Up Next]
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .velonTopInset()
-                    .navigationBarsPadding()
+                    .displayCutoutPadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,

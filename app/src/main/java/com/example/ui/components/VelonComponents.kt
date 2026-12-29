@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
@@ -66,7 +65,6 @@ enum class VelonTab(
     Builder("builder", "Builder", Icons.Filled.FitnessCenter, Icons.Outlined.FitnessCenter, "nav_builder"),
     Focus("focus", "Focus", Icons.Filled.Timer, Icons.Outlined.Timer, "nav_focus"),
     Progress("progress", "Progress", Icons.Filled.Insights, Icons.Outlined.Insights, "nav_progress"),
-    Settings("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings"),
 }
 
 /**
@@ -80,6 +78,7 @@ fun Modifier.velonTopInset(): Modifier = this
 @Composable
 fun VelonBrandHeader(
     streakDays: Int,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
@@ -109,25 +108,38 @@ fun VelonBrandHeader(
                 color = c.onSurface,
             )
         }
-        Surface(
-            shape = CircleShape,
-            color = c.surfaceContainerHigh,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Surface(
+                shape = CircleShape,
+                color = c.surfaceContainerHigh,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.LocalFireDepartment,
-                    contentDescription = "Current streak",
-                    tint = c.volt,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "${streakDays}d",
-                    style = VelonMono.md,
-                    color = c.primary,
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = "Current streak",
+                        tint = c.volt,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "${streakDays}d",
+                        style = VelonMono.md,
+                        color = c.primary,
+                    )
+                }
+            }
+            if (onOpenSettings != null) {
+                VelonCircleIconButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = "Open Settings",
+                    onClick = onOpenSettings,
+                    testTag = "home_settings_btn",
                 )
             }
         }

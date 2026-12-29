@@ -1,9 +1,16 @@
 package com.example.ui
 
 import android.app.Application
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.SoloAudioController
+import com.example.audio.SoloAudioState
+import com.example.audio.persistAudioReadPermission
+import com.example.audio.resolveAudioDisplayName
 import com.example.data.ExerciseEntity
 import com.example.data.LastSessionSummary
 import com.example.data.MotivationQuoteEntity
@@ -15,6 +22,9 @@ import com.example.data.RoutineEntity
 import com.example.data.RoutineNoteDailyLogEntity
 import com.example.data.RoutineNoteEntity
 import com.example.data.SessionLogEntity
+import com.example.data.SoloMusicTrack
+import com.example.data.decodeMusicTracks
+import com.example.data.encodeMusicTracks
 import com.example.data.recentDaysIso
 import com.example.data.SoloActivityEntity
 import com.example.data.TrackedValueEntity
@@ -23,15 +33,19 @@ import com.example.data.VelonDatabase
 import com.example.data.VelonPreferences
 import com.example.data.VelonRepository
 import com.example.data.WorkoutEntity
+import com.example.data.computeStreakDays
 import com.example.data.WorkoutFlowEntity
 import com.example.data.isMainWorkout
 import com.example.data.orderedWorkoutIds
 import com.example.reminders.VelonReminderScheduler
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -45,6 +59,7 @@ data class ActiveFlowSession(
     val accumulatedRounds: Int = 0,
     val countedAnyMainForGoal: Boolean = false,
     val completedStepsSummary: List<Pair<String, String>> = emptyList(),
+    val breakBetweenWorkoutsSec: Int = 30,
 )
 
 data class FocusLap(
@@ -52,6 +67,33 @@ data class FocusLap(
     val splitMs: Long,
     val totalMs: Long,
 )
+
+enum class FocusMode {
+    Stopwatch,
+    Timer,
+}
+
+data class FocusTimerState(
+    val targetDurationMs: Long = 7 * 60_000L,
+    val remainingMs: Long = 7 * 60_000L,
+    val elapsedBeforePauseMs: Long = 0L,
+    val isRunning: Boolean = false,
+    val isFinished: Boolean = false,
+    val startedAtElapsedMs: Long = 0L,
+    val tracks: List<SoloMusicTrack> = emptyList(),
+    val loopMusic: Boolean = true,
+) {
+    fun currentRemainingMs(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Long =
+        if (isRunning) (remainingMs - (nowElapsedMs - startedAtElapsedMs)).coerceAtLeast(0L)
+        else remainingMs.coerceAtLeast(0L)
+
+    fun currentElapsedMs(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Long =
+        if (isRunning) elapsedBeforePauseMs + (nowElapsedMs - startedAtElapsedMs).coerceAtLeast(0L)
+        else elapsedBeforePauseMs.coerceAtLeast(0L)
+
+    val hasProgress: Boolean
+        get() = elapsedBeforePauseMs > 0L || isRunning || isFinished
+}
 
 data class FocusStopwatchState(
     val isRunning: Boolean = false,
@@ -168,6 +210,25 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
             repo.seedIfEmpty()
             rescheduleReminders()
         }
+        viewModelScope.launch {
+            val saved = prefsManager.preferences.first()
+            val savedTracks = decodeMusicTracks(saved.focusTimerMusicTracksJson)
+            val savedDurationMs = saved.focusTimerDurationSec.coerceIn(1, 86_399) * 1000L
+            val cur = _focusTimer.value
+            if (!cur.hasProgress && cur.tracks.isEmpty()) {
+                _focusTimer.value = cur.copy(
+                    targetDurationMs = savedDurationMs,
+                    remainingMs = savedDurationMs,
+                    tracks = savedTracks,
+                    loopMusic = saved.focusTimerLoopMusic,
+                )
+                focusAudioController.loadTracks(
+                    tracks = savedTracks,
+                    loop = saved.focusTimerLoopMusic,
+                    autoPlay = false,
+                )
+            }
+        }
     }
 
     private suspend fun rescheduleReminders() {
@@ -215,6 +276,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         flowsAndExtras,
         selection,
     ) { a, b, c, sel ->
+        val effectiveStreak = if (b.logs.isNotEmpty()) computeStreakDays(b.logs) else b.prefs.streakDays
         VelonUiState(
             routines = a.routines,
             workouts = a.workouts,
@@ -229,7 +291,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
             sessionLogs = b.logs,
             trackedValues = c.trackedValues,
             trackedValueEntries = c.trackedEntries,
-            prefs = b.prefs,
+            prefs = b.prefs.copy(streakDays = effectiveStreak),
             selectedRoutineId = sel.selectedRoutineId,
             selectedDay = sel.selectedDay,
             activeBuilderWorkoutId = sel.activeBuilderWorkoutId,
@@ -318,6 +380,286 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ── Focus Mode & Countdown Timer (with optional music) ──────────────────
+    private val _focusMode = MutableStateFlow(FocusMode.Stopwatch)
+    val focusMode: StateFlow<FocusMode> = _focusMode.asStateFlow()
+
+    private val _focusTimer = MutableStateFlow(FocusTimerState())
+    val focusTimer: StateFlow<FocusTimerState> = _focusTimer.asStateFlow()
+
+    private val focusAudioController = SoloAudioController(application)
+    val focusAudioState: StateFlow<SoloAudioState> = focusAudioController.state
+
+    private var focusTimerWatcherJob: Job? = null
+    private var focusAudioPausedByTimer: Boolean = false
+
+    fun setFocusMode(mode: FocusMode) {
+        _focusMode.value = mode
+    }
+
+    fun setFocusTimerDuration(totalSeconds: Int) {
+        val clampedSec = totalSeconds.coerceIn(1, 86_399)
+        val durationMs = clampedSec * 1000L
+        focusTimerWatcherJob?.cancel()
+        focusTimerWatcherJob = null
+        focusAudioController.stopAndRelease()
+        focusAudioPausedByTimer = false
+        val cur = _focusTimer.value
+        _focusTimer.value = cur.copy(
+            targetDurationMs = durationMs,
+            remainingMs = durationMs,
+            elapsedBeforePauseMs = 0L,
+            isRunning = false,
+            isFinished = false,
+            startedAtElapsedMs = 0L,
+        )
+        viewModelScope.launch {
+            repo.setFocusTimerDuration(clampedSec)
+        }
+    }
+
+    fun addFocusTimerSeconds(deltaSec: Int) {
+        val now = SystemClock.elapsedRealtime()
+        val cur = _focusTimer.value
+        val deltaMs = deltaSec * 1000L
+        val currentRem = cur.currentRemainingMs(now)
+        val newRem = (currentRem + deltaMs).coerceIn(1000L, 86_399_000L)
+        val newTarget = if (cur.hasProgress) {
+            maxOf(cur.targetDurationMs, cur.currentElapsedMs(now) + newRem)
+        } else {
+            newRem
+        }
+        _focusTimer.value = if (cur.isRunning) {
+            cur.copy(
+                targetDurationMs = newTarget,
+                remainingMs = newRem,
+                elapsedBeforePauseMs = cur.currentElapsedMs(now),
+                startedAtElapsedMs = now,
+                isFinished = false,
+            )
+        } else {
+            cur.copy(
+                targetDurationMs = newTarget,
+                remainingMs = newRem,
+                isFinished = false,
+            )
+        }
+        if (cur.isRunning) {
+            startFocusTimerWatcher(newRem)
+        } else if (!cur.hasProgress) {
+            viewModelScope.launch {
+                repo.setFocusTimerDuration((newRem / 1000L).toInt())
+            }
+        }
+    }
+
+    fun toggleFocusTimer() {
+        val now = SystemClock.elapsedRealtime()
+        val cur = _focusTimer.value
+        if (cur.isRunning) {
+            focusTimerWatcherJob?.cancel()
+            focusTimerWatcherJob = null
+            val rem = cur.currentRemainingMs(now)
+            val elapsed = cur.currentElapsedMs(now)
+            if (focusAudioController.state.value.isPlaying) {
+                focusAudioController.pause()
+                focusAudioPausedByTimer = true
+            }
+            _focusTimer.value = cur.copy(
+                isRunning = false,
+                remainingMs = rem,
+                elapsedBeforePauseMs = elapsed,
+                startedAtElapsedMs = 0L,
+            )
+        } else {
+            val isFreshStart = cur.isFinished || cur.elapsedBeforePauseMs == 0L
+            val startRem = if (cur.isFinished || cur.remainingMs <= 0L) cur.targetDurationMs else cur.remainingMs
+            val startElapsed = if (cur.isFinished) 0L else cur.elapsedBeforePauseMs
+            _focusTimer.value = cur.copy(
+                isRunning = true,
+                isFinished = false,
+                remainingMs = startRem,
+                elapsedBeforePauseMs = startElapsed,
+                startedAtElapsedMs = now,
+            )
+            if (cur.tracks.isNotEmpty()) {
+                if (isFreshStart) {
+                    focusAudioController.loadTracks(cur.tracks, loop = cur.loopMusic, autoPlay = true)
+                    focusAudioPausedByTimer = false
+                } else if (focusAudioPausedByTimer) {
+                    focusAudioController.resume()
+                    focusAudioPausedByTimer = false
+                }
+            }
+            startFocusTimerWatcher(startRem)
+        }
+    }
+
+    private fun startFocusTimerWatcher(remainingMs: Long) {
+        focusTimerWatcherJob?.cancel()
+        focusTimerWatcherJob = viewModelScope.launch {
+            delay(remainingMs.coerceAtLeast(0L))
+            val cur = _focusTimer.value
+            if (!cur.isRunning) return@launch
+            focusAudioController.stopAndRelease()
+            focusAudioPausedByTimer = false
+            _focusTimer.value = cur.copy(
+                isRunning = false,
+                isFinished = true,
+                remainingMs = 0L,
+                elapsedBeforePauseMs = cur.targetDurationMs,
+                startedAtElapsedMs = 0L,
+            )
+            if (uiState.value.prefs.soundCuesEnabled) {
+                playTimerCompletionCue()
+            }
+            _toastMessage.value = "Focus timer complete!"
+        }
+    }
+
+    private fun playTimerCompletionCue() {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
+            tone.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 450)
+            viewModelScope.launch {
+                delay(650L)
+                try {
+                    tone.release()
+                } catch (_: Throwable) {
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun resetFocusTimer() {
+        focusTimerWatcherJob?.cancel()
+        focusTimerWatcherJob = null
+        focusAudioController.stopAndRelease()
+        focusAudioPausedByTimer = false
+        val cur = _focusTimer.value
+        _focusTimer.value = cur.copy(
+            remainingMs = cur.targetDurationMs,
+            elapsedBeforePauseMs = 0L,
+            isRunning = false,
+            isFinished = false,
+            startedAtElapsedMs = 0L,
+        )
+    }
+
+    fun logFocusTimerSession() {
+        val cur = _focusTimer.value
+        val now = SystemClock.elapsedRealtime()
+        val elapsedMs = if (cur.isFinished) cur.targetDurationMs else cur.currentElapsedMs(now)
+        val totalSec = (elapsedMs / 1000L).toInt()
+        if (totalSec < 1) return
+        val routineId = uiState.value.currentRoutine?.id ?: 0L
+        viewModelScope.launch {
+            repo.recordSession(
+                SessionLogEntity(
+                    routineId = routineId,
+                    workoutTitle = "Focus Timer",
+                    durationSec = totalSec.coerceAtLeast(1),
+                    loopsCompleted = 1,
+                    repsLogged = 0,
+                    workoutId = 0L,
+                    isManualEntry = false,
+                    countedForGoal = false,
+                ),
+                countTowardGoal = false,
+            )
+            resetFocusTimer()
+            _toastMessage.value = "Saved Focus Timer session!"
+        }
+    }
+
+    fun addFocusTimerMusicTracks(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val newTracks = uris.map { uri ->
+            persistAudioReadPermission(ctx, uri)
+            SoloMusicTrack(uri = uri.toString(), name = resolveAudioDisplayName(ctx, uri))
+        }
+        val cur = _focusTimer.value
+        val existingUris = cur.tracks.map { it.uri }.toSet()
+        val merged = cur.tracks + newTracks.filterNot { it.uri in existingUris }
+        _focusTimer.value = cur.copy(tracks = merged)
+        focusAudioController.updateTracks(
+            tracks = merged,
+            loop = cur.loopMusic,
+            autoPlayIfIdle = cur.isRunning,
+        )
+        viewModelScope.launch {
+            repo.setFocusTimerMusic(encodeMusicTracks(merged), cur.loopMusic)
+        }
+    }
+
+    fun removeFocusTimerMusicTrack(uri: String) {
+        val cur = _focusTimer.value
+        val updated = cur.tracks.filterNot { it.uri == uri }
+        _focusTimer.value = cur.copy(tracks = updated)
+        focusAudioController.updateTracks(
+            tracks = updated,
+            loop = cur.loopMusic,
+            autoPlayIfIdle = cur.isRunning && focusAudioController.state.value.isPlaying,
+        )
+        if (updated.isEmpty()) {
+            focusAudioPausedByTimer = false
+        }
+        viewModelScope.launch {
+            repo.setFocusTimerMusic(encodeMusicTracks(updated), cur.loopMusic)
+        }
+    }
+
+    fun clearFocusTimerMusic() {
+        val cur = _focusTimer.value
+        focusAudioController.stopAndRelease()
+        focusAudioController.loadTracks(emptyList(), loop = cur.loopMusic, autoPlay = false)
+        focusAudioPausedByTimer = false
+        _focusTimer.value = cur.copy(tracks = emptyList())
+        viewModelScope.launch {
+            repo.setFocusTimerMusic("[]", cur.loopMusic)
+        }
+    }
+
+    fun setFocusTimerLoopMusic(loop: Boolean) {
+        val cur = _focusTimer.value
+        _focusTimer.value = cur.copy(loopMusic = loop)
+        focusAudioController.setLooping(loop)
+        viewModelScope.launch {
+            repo.setFocusTimerMusic(encodeMusicTracks(cur.tracks), loop)
+        }
+    }
+
+    fun toggleFocusTimerMusicPlayPause() {
+        val cur = _focusTimer.value
+        if (cur.tracks.isEmpty()) return
+        if (focusAudioController.state.value.tracks.isEmpty()) {
+            focusAudioController.loadTracks(cur.tracks, loop = cur.loopMusic, autoPlay = true)
+            focusAudioPausedByTimer = false
+            return
+        }
+        val wasPlaying = focusAudioController.state.value.isPlaying
+        focusAudioController.togglePlayPause()
+        if (wasPlaying) {
+            focusAudioPausedByTimer = false
+        }
+    }
+
+    fun skipNextFocusTimerTrack() {
+        focusAudioController.playNext()
+    }
+
+    fun skipPrevFocusTimerTrack() {
+        focusAudioController.playPrevious()
+    }
+
+    override fun onCleared() {
+        focusTimerWatcherJob?.cancel()
+        focusAudioController.stopAndRelease()
+        super.onCleared()
+    }
+
     fun selectRoutine(routineId: Long) {
         selection.value = selection.value.copy(selectedRoutineId = routineId)
     }
@@ -349,6 +691,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                 flowName = flow.name,
                 workoutIds = validIds,
                 currentIndex = 0,
+                breakBetweenWorkoutsSec = flow.breakBetweenWorkoutsSec.coerceIn(0, 600),
             ),
             activePlayerWorkoutId = validIds.first(),
         )

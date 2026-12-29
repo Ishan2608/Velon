@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,18 +48,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.WEEKDAY_PAIRS
 import com.example.data.WorkoutEntity
 import com.example.data.WorkoutFlowEntity
-import com.example.data.assignedDaysList
 import com.example.data.isMainWorkout
 import com.example.data.orderedWorkoutIds
+import com.example.data.parseDaysList
 import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 @Composable
 fun FlowSequenceStrip(
     workouts: List<WorkoutEntity>,
+    breakBetweenSec: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
@@ -97,12 +100,38 @@ fun FlowSequenceStrip(
                 }
             }
             if (idx < workouts.lastIndex) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "then",
-                    tint = c.onSurfaceVariant,
-                    modifier = Modifier.size(13.dp),
-                )
+                if (breakBetweenSec > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = c.surfaceContainerLow,
+                        border = BorderStroke(1.dp, c.outlineVariant.copy(alpha = 0.7f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Timer,
+                                contentDescription = null,
+                                tint = c.tertiary,
+                                modifier = Modifier.size(10.dp),
+                            )
+                            Text(
+                                text = "${breakBetweenSec}s",
+                                style = VelonMono.sm,
+                                color = c.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "then",
+                        tint = c.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
             }
         }
     }
@@ -128,21 +157,15 @@ fun FlowEditorDialog(
             ?: emptyList()
         mutableStateOf(initial)
     }
-    var selectedDays by remember(existingFlow?.id) {
-        val initial = existingFlow?.assignedDaysList()?.toSet()
-            ?: routineWorkouts.firstOrNull()?.assignedDaysCsv
-                ?.split(",")
-                ?.map(String::trim)
-                ?.filter { it.isNotEmpty() }
-                ?.toSet()
-                ?.takeIf { it.isNotEmpty() }
-            ?: setOf("Mon", "Wed", "Fri")
-        mutableStateOf(initial)
+
+    var breakBetweenSec by remember(existingFlow?.id) {
+        mutableIntStateOf((existingFlow?.breakBetweenWorkoutsSec ?: 30).coerceIn(0, 600))
     }
 
     val selectedWorkouts = selectedIds.mapNotNull { workoutsById[it] }
     val availableWorkouts = routineWorkouts.filter { it.id !in selectedIds.toSet() }
-    val totalMin = selectedWorkouts.sumOf { estimateMinutes(it).first }
+    val totalBreakMin = if (selectedWorkouts.size >= 2) (breakBetweenSec * (selectedWorkouts.size - 1)) / 60 else 0
+    val totalMin = selectedWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
     val canSave = selectedIds.size >= 2
 
     AlertDialog(
@@ -164,7 +187,7 @@ fun FlowEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Chain 2 or more workouts to run automatically from first to last.",
+                    text = "Pack 2 or more workouts to play them back-to-back automatically. Each workout still uses its own schedule, reminders, and logs.",
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                 )
@@ -189,40 +212,110 @@ fun FlowEditorDialog(
                     shape = RoundedCornerShape(12.dp),
                 )
 
-                // Days selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "DAYS TO RUN FLOW",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                // Break Between Workouts (seconds)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = c.surfaceContainerLow,
+                    border = BorderStroke(1.dp, c.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        WEEKDAY_PAIRS.forEach { (key, letter) ->
-                            val active = selectedDays.contains(key)
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        selectedDays = if (active) selectedDays - key else selectedDays + key
-                                    }
-                                    .testTag("flow_day_$key"),
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (active) c.primaryContainer else c.surfaceContainerLow,
-                                border = if (active) null else BorderStroke(1.dp, c.outlineVariant),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "BREAK BETWEEN WORKOUTS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = if (breakBetweenSec == 0) "No break (back-to-back)" else "${breakBetweenSec}s rest between workouts",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.onSurface,
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(c.surfaceContainerHigh)
+                                        .clickable(enabled = breakBetweenSec > 0) {
+                                            breakBetweenSec = (breakBetweenSec - 5).coerceAtLeast(0)
+                                        }
+                                        .testTag("flow_break_dec_btn"),
                                     contentAlignment = Alignment.Center,
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Remove,
+                                        contentDescription = "Decrease break between workouts by 5 seconds",
+                                        tint = if (breakBetweenSec > 0) c.onSurface else c.outlineVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "${breakBetweenSec}s",
+                                    style = VelonMono.md,
+                                    color = c.primary,
+                                    modifier = Modifier
+                                        .padding(horizontal = 4.dp)
+                                        .testTag("flow_break_value_text"),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(c.primaryContainer)
+                                        .clickable(enabled = breakBetweenSec < 600) {
+                                            breakBetweenSec = (breakBetweenSec + 5).coerceAtMost(600)
+                                        }
+                                        .testTag("flow_break_inc_btn"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = "Increase break between workouts by 5 seconds",
+                                        tint = c.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(0, 15, 30, 60, 90, 120).forEach { sec ->
+                                val selected = breakBetweenSec == sec
+                                Surface(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .clickable { breakBetweenSec = sec }
+                                        .testTag("flow_break_preset_$sec"),
+                                    shape = CircleShape,
+                                    color = if (selected) c.primaryContainer else c.surfaceContainerHigh,
+                                    border = if (selected) null else BorderStroke(1.dp, c.outlineVariant),
+                                ) {
                                     Text(
-                                        text = letter,
+                                        text = if (sec == 0) "0s" else "${sec}s",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                        color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     )
                                 }
                             }
@@ -308,10 +401,16 @@ fun FlowEditorDialog(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                        val workoutDays = w.assignedDaysCsv.parseDaysList().joinToString("/")
                                         Text(
-                                            text = "${w.tag} · $estMin min",
+                                            text = buildString {
+                                                append("${w.tag} · $estMin min")
+                                                if (workoutDays.isNotEmpty()) append(" · $workoutDays")
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (w.isMainWorkout()) c.volt else c.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     // Reorder up / down + remove
@@ -418,10 +517,16 @@ fun FlowEditorDialog(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                        val workoutDays = w.assignedDaysCsv.parseDaysList().joinToString("/")
                                         Text(
-                                            text = "${w.tag} · $estMin min",
+                                            text = buildString {
+                                                append("${w.tag} · $estMin min")
+                                                if (workoutDays.isNotEmpty()) append(" · $workoutDays")
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = c.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     Icon(
@@ -440,19 +545,16 @@ fun FlowEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val orderedDays = WEEKDAY_PAIRS.map { it.first }.filter { selectedDays.contains(it) }
-                    val reminder = selectedWorkouts.firstOrNull()?.reminderTime
-                        ?: existingFlow?.reminderTime
-                        ?: "07:30"
                     onSave(
                         WorkoutFlowEntity(
                             id = existingFlow?.id ?: 0L,
                             routineId = routineId,
                             name = nameDraft.trim().ifBlank { "Workout Flow" },
                             workoutIdsCsv = selectedIds.joinToString(","),
-                            assignedDaysCsv = orderedDays.joinToString(","),
-                            reminderTime = reminder,
+                            assignedDaysCsv = "",
+                            reminderTime = "",
                             sortOrder = existingFlow?.sortOrder ?: 0,
+                            breakBetweenWorkoutsSec = breakBetweenSec.coerceIn(0, 600),
                         )
                     )
                 },

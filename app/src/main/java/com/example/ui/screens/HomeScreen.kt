@@ -87,6 +87,7 @@ fun HomeScreen(
     state: VelonUiState,
     estimateMinutes: (WorkoutEntity) -> Pair<Int, Int>,
     onOpenQuotes: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenRoutineDetails: (Long) -> Unit,
     onCreateRoutineFlow: () -> Unit,
     onCreateWorkoutFlow: () -> Unit,
@@ -180,8 +181,8 @@ fun HomeScreen(
 
     val todayFlows = remember(routineFlows, workoutsById, todayShort) {
         routineFlows.filter { flow ->
-            flow.isScheduledOn(todayShort) &&
-                flow.orderedWorkoutIds().any { it in workoutsById }
+            val flowWorkouts = flow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
+            flowWorkouts.size >= 2 && flowWorkouts.all { it.isScheduledOn(todayShort) }
         }
     }
 
@@ -245,7 +246,10 @@ fun HomeScreen(
             // Header + Title + Daily Motivation Card
             item(key = "home_header_and_quote") {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    VelonBrandHeader(streakDays = state.prefs.streakDays)
+                    VelonBrandHeader(
+                        streakDays = state.prefs.streakDays,
+                        onOpenSettings = onOpenSettings,
+                    )
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -421,23 +425,28 @@ fun HomeScreen(
                         }
                     } else if (nextFlow != null) {
                         val flowWorkouts = nextFlow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
-                        val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first }
+                        val breakSec = nextFlow.breakBetweenWorkoutsSec.coerceIn(0, 600)
+                        val totalBreakMin = if (flowWorkouts.size >= 2) (breakSec * (flowWorkouts.size - 1)) / 60 else 0
+                        val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
                         val doneInFlow = flowWorkouts.count { isWorkoutDoneToday(it) }
                         val flowStats = buildList {
-                            add("${flowWorkouts.size} PARTS")
+                            add("${flowWorkouts.size} WORKOUTS")
                             if (doneInFlow > 0) {
                                 add("$doneInFlow/${flowWorkouts.size} DONE")
                             } else {
-                                add("BACK-TO-BACK")
+                                add("AUTO-PLAY")
                             }
                         }
+                        val nextFlowReminder = flowWorkouts.firstOrNull { !isWorkoutDoneToday(it) }?.reminderTime
+                            ?: flowWorkouts.firstOrNull()?.reminderTime
+                            ?: "07:30"
                         UpNextHeroCard(
-                            eyebrow = formatTime12Hour(nextFlow.reminderTime),
-                            badge = "Flow",
+                            eyebrow = formatTime12Hour(nextFlowReminder),
+                            badge = "Auto-Play",
                             title = nextFlow.name,
                             durationMin = totalFlowMin,
                             stats = flowStats,
-                            primaryLabel = "Start Flow",
+                            primaryLabel = "Play Flow",
                             primaryTestTag = "home_play_next_flow",
                             onPrimaryClick = { onPlayFlow(nextFlow) },
                             accentBase = c.primaryContainer,
@@ -875,14 +884,6 @@ fun HomeScreen(
                             val isSelected = routine.id == activeRoutine?.id
                             val wList = state.workouts.filter { it.routineId == routine.id }
                             val sList = state.soloActivities.filter { it.routineId == routine.id }
-                            val daysUsed = (wList.flatMap { it.assignedDaysCsv.parseDaysList() } +
-                                sList.flatMap { it.assignedDaysCsv.parseDaysList() }).toSet()
-                            val orderedDays = WEEKDAY_ORDER.filter { it in daysUsed }
-                            val daySummary = when {
-                                orderedDays.isEmpty() -> "No days set"
-                                orderedDays.size == 7 -> "Mon – Sun"
-                                else -> orderedDays.joinToString(" · ")
-                            }
                             val countSummary = "${wList.size} workout${if (wList.size != 1) "s" else ""}, ${sList.size} solo"
 
                             Surface(
@@ -929,7 +930,7 @@ fun HomeScreen(
                                             }
                                         }
                                         Text(
-                                            text = "$daySummary · $countSummary",
+                                            text = countSummary,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = c.onSurfaceVariant,
                                             maxLines = 1,

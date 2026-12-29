@@ -62,10 +62,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ProgressEntryEntity
 import com.example.data.RoutineEntity
+import com.example.data.SessionLogEntity
 import com.example.data.TrackedValueEntity
+import java.util.Calendar
 import com.example.ui.VelonUiState
 import com.example.ui.components.TrackYourValuesCard
 import com.example.ui.components.VelonBrandHeader
@@ -175,16 +178,12 @@ fun ProgressTrackerScreen(
         0f
     }
 
-    val activeTimeDelta = when (timeframe) {
-        "3M" -> "+94 min vs prev 3M"
-        "All" -> "Lifetime tracked"
-        else -> "+22 min vs last wk"
+    val activeTimeStats = remember(state.sessionLogs, timeframe) {
+        computeActiveTimeStats(state.sessionLogs, timeframe)
     }
-    val activeMinutesDisplay = when (timeframe) {
-        "3M" -> state.prefs.weeklyActiveMinutes * 11
-        "All" -> state.prefs.weeklyActiveMinutes * 18
-        else -> state.prefs.weeklyActiveMinutes
-    }
+    val activeMinutesDisplay = activeTimeStats.minutes
+    val activeTimeDelta = activeTimeStats.subtitle
+    val showPositiveTrendIcon = activeTimeStats.isPositiveDelta
 
     Box(
         modifier = modifier
@@ -397,10 +396,11 @@ fun ProgressTrackerScreen(
                             }
                             if (activeMinutesDisplay <= 0) {
                                 Text(
-                                    text = "No sessions yet",
+                                    text = if (state.sessionLogs.isEmpty()) "No sessions yet" else "No sessions in $timeframe",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.onSurfaceVariant,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 8.dp),
                                 )
                             } else {
@@ -409,17 +409,20 @@ fun ProgressTrackerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                                        contentDescription = null,
-                                        tint = c.secondary,
-                                        modifier = Modifier.size(14.dp),
-                                    )
+                                    if (showPositiveTrendIcon) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                            contentDescription = null,
+                                            tint = c.secondary,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
                                     Text(
                                         text = activeTimeDelta,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = c.secondary,
+                                        color = if (showPositiveTrendIcon) c.secondary else c.onSurfaceVariant,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -1362,5 +1365,75 @@ private fun TimedProgressionChart(entries: List<ProgressEntryEntity>) {
                 )
             }
         }
+    }
+}
+
+private data class ActiveTimeStats(
+    val minutes: Int,
+    val subtitle: String,
+    val isPositiveDelta: Boolean,
+)
+
+private fun sessionDurationMinutes(log: SessionLogEntity): Int =
+    if (log.durationSec > 0) (log.durationSec / 60).coerceAtLeast(1) else 0
+
+private fun computeActiveTimeStats(
+    logs: List<SessionLogEntity>,
+    timeframe: String,
+): ActiveTimeStats {
+    val timedLogs = logs.filter { it.durationSec > 0 }
+    if (timeframe == "All") {
+        val totalMin = timedLogs.sumOf(::sessionDurationMinutes)
+        val count = timedLogs.size
+        val subtitle = if (count == 1) "1 session · all time" else "$count sessions · all time"
+        return ActiveTimeStats(
+            minutes = totalMin,
+            subtitle = subtitle,
+            isPositiveDelta = false,
+        )
+    }
+
+    val daysCount = if (timeframe == "3M") 90 else 28
+    val startOfToday = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val currentStartMillis = (startOfToday.clone() as Calendar).apply {
+        add(Calendar.DAY_OF_YEAR, -(daysCount - 1))
+    }.timeInMillis
+    val prevStartMillis = (startOfToday.clone() as Calendar).apply {
+        add(Calendar.DAY_OF_YEAR, -(daysCount * 2 - 1))
+    }.timeInMillis
+
+    val currentLogs = timedLogs.filter { it.completedAtMillis >= currentStartMillis }
+    val prevLogs = timedLogs.filter {
+        it.completedAtMillis in prevStartMillis until currentStartMillis
+    }
+
+    val currentMin = currentLogs.sumOf(::sessionDurationMinutes)
+    val prevMin = prevLogs.sumOf(::sessionDurationMinutes)
+    val count = currentLogs.size
+
+    return if (prevMin > 0) {
+        val delta = currentMin - prevMin
+        val label = when {
+            delta > 0 -> "+$delta min vs prev $timeframe"
+            delta < 0 -> "$delta min vs prev $timeframe"
+            else -> "Same as prev $timeframe"
+        }
+        ActiveTimeStats(
+            minutes = currentMin,
+            subtitle = label,
+            isPositiveDelta = delta > 0,
+        )
+    } else {
+        val label = if (count == 1) "1 session in $timeframe" else "$count sessions in $timeframe"
+        ActiveTimeStats(
+            minutes = currentMin,
+            subtitle = label,
+            isPositiveDelta = false,
+        )
     }
 }

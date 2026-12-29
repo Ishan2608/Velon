@@ -22,16 +22,59 @@ class VelonRepository(
     val trackedValueEntries: Flow<List<TrackedValueEntryEntity>> = dao.observeTrackedValueEntries()
     val preferences: Flow<VelonPreferences> = prefs.preferences
 
+    companion object {
+        val BUILT_IN_QUOTES = listOf(
+            "No man is free who is not master of himself.",
+            "Decisions, not conditions, determine what a man is.",
+            "Circumstances don't make the man, they only reveal him to himself.",
+            "Discipline is the highest form of self love. It shows the respect and dedication you have for your goals",
+        )
+    }
+
     suspend fun seedIfEmpty() {
         if (!prefs.isInitialized()) {
             if (dao.getAllRoutines().isEmpty()) {
                 seedDefaultData()
+            } else {
+                ensureDefaultQuotesPresent()
             }
             prefs.setInitialized(true)
             prefs.setProgressSeedCleanupDone(true)
-        } else if (!prefs.isProgressSeedCleanupDone()) {
-            cleanupLegacySeededProgressEntries()
-            prefs.setProgressSeedCleanupDone(true)
+            prefs.setDefaultQuotesSeeded(true)
+        } else {
+            if (!prefs.isProgressSeedCleanupDone()) {
+                cleanupLegacySeededProgressEntries()
+                prefs.setProgressSeedCleanupDone(true)
+            }
+            if (!prefs.isDefaultQuotesSeeded()) {
+                ensureDefaultQuotesPresent()
+                prefs.setDefaultQuotesSeeded(true)
+            }
+        }
+    }
+
+    private suspend fun seedBuiltInQuotes() {
+        var firstId = 0L
+        BUILT_IN_QUOTES.forEachIndexed { idx, text ->
+            val id = dao.insertQuote(MotivationQuoteEntity(text = text, sortOrder = idx))
+            if (idx == 0) firstId = id
+        }
+        prefs.setQuoteState("shuffle", firstId)
+    }
+
+    private suspend fun ensureDefaultQuotesPresent() {
+        val existing = dao.getAllQuotes()
+        val existingNormalized = existing.map { it.text.trim().lowercase() }.toSet()
+        var nextSort = (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
+        var firstAddedId = 0L
+        BUILT_IN_QUOTES.forEach { text ->
+            if (text.trim().lowercase() !in existingNormalized) {
+                val id = dao.insertQuote(MotivationQuoteEntity(text = text, sortOrder = nextSort++))
+                if (firstAddedId == 0L) firstAddedId = id
+            }
+        }
+        if (existing.isEmpty() && firstAddedId != 0L) {
+            prefs.setQuoteState("shuffle", firstAddedId)
         }
     }
 
@@ -81,6 +124,8 @@ class VelonRepository(
         dao.clearTrackedValueEntries()
         dao.clearTrackedValues()
         prefs.clearAllStats()
+        seedBuiltInQuotes()
+        prefs.setDefaultQuotesSeeded(true)
     }
 
     suspend fun resetToDefaultData() {
@@ -333,11 +378,8 @@ class VelonRepository(
             )
         )
 
-        // Quotes
-        val q1 = dao.insertQuote(MotivationQuoteEntity(text = "Discipline is choosing between what you want now and what you want most.", sortOrder = 0))
-        dao.insertQuote(MotivationQuoteEntity(text = "Small daily reps compound into unshakeable strength.", sortOrder = 1))
-        dao.insertQuote(MotivationQuoteEntity(text = "Show up on the low-energy days; that is where the real progress lives.", sortOrder = 2))
-        prefs.setQuoteState("shuffle", q1)
+        // Built-in Quotes
+        seedBuiltInQuotes()
     }
 
     // Mutations
@@ -511,7 +553,12 @@ class VelonRepository(
     ) {
         dao.insertSessionLog(log.copy(countedForGoal = countTowardGoal))
         val mins = if (log.durationSec > 0) (log.durationSec / 60).coerceAtLeast(1) else 0
-        prefs.recordSessionStats(addedMinutes = mins, incrementGoalCount = incrementGoalStat)
+        val streak = computeStreakDays(dao.getAllSessionLogs())
+        prefs.recordSessionStats(
+            addedMinutes = mins,
+            incrementGoalCount = incrementGoalStat,
+            streakDays = streak,
+        )
     }
 
     suspend fun adjustWeeklySessionsDone(delta: Int) = prefs.adjustWeeklySessionsDone(delta)
@@ -522,6 +569,8 @@ class VelonRepository(
     suspend fun setAutoRotate(enabled: Boolean) = prefs.setAutoRotate(enabled)
     suspend fun setKeepAwake(enabled: Boolean) = prefs.setKeepAwake(enabled)
     suspend fun setQuoteState(mode: String, quoteId: Long) = prefs.setQuoteState(mode, quoteId)
+    suspend fun setFocusTimerDuration(seconds: Int) = prefs.setFocusTimerDuration(seconds)
+    suspend fun setFocusTimerMusic(tracksJson: String, loop: Boolean) = prefs.setFocusTimerMusic(tracksJson, loop)
 
     suspend fun getAllRoutines(): List<RoutineEntity> = dao.getAllRoutines()
     suspend fun getAllWorkouts(): List<WorkoutEntity> = dao.getAllWorkouts()

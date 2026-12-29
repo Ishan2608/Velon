@@ -175,20 +175,6 @@ object VelonReminderScheduler {
         activeRoutines.forEach { routine ->
             val routineEndIso = if (routine.endDateEnabled) routine.endDateIso else ""
             val routineWorkouts = workouts.filter { it.routineId == routine.id }
-            val routineWorkoutIds = routineWorkouts.map { it.id }.toSet()
-            flows.filter { f ->
-                f.routineId == routine.id && f.orderedWorkoutIds().any { it in routineWorkoutIds }
-            }.forEach { f ->
-                val count = f.orderedWorkoutIds().count { it in routineWorkoutIds }
-                considerCandidate(
-                    startIsoRaw = routine.startDateIso,
-                    endIsoRaw = routineEndIso,
-                    daysCsv = f.assignedDaysCsv,
-                    reminderTime = f.reminderTime,
-                    title = f.name,
-                    body = "${routine.name} · $count-workout flow",
-                )
-            }
             routineWorkouts.forEach { w ->
                 considerCandidate(
                     startIsoRaw = routine.startDateIso,

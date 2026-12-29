@@ -138,6 +138,7 @@ object VelonBackupHelper {
                     put("assignedDaysCsv", f.assignedDaysCsv)
                     put("reminderTime", f.reminderTime)
                     put("sortOrder", f.sortOrder)
+                    put("breakBetweenWorkoutsSec", f.breakBetweenWorkoutsSec)
                 })
             }
         })
@@ -369,6 +370,7 @@ object VelonBackupHelper {
                             assignedDaysCsv = o.optString("assignedDaysCsv", "Mon,Wed,Fri"),
                             reminderTime = o.optString("reminderTime", "07:30"),
                             sortOrder = o.optInt("sortOrder", i),
+                            breakBetweenWorkoutsSec = o.optInt("breakBetweenWorkoutsSec", 30).coerceIn(0, 600),
                         )
                     )
                 }

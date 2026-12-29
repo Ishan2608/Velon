@@ -79,6 +79,63 @@ class SoloAudioController(private val context: Context) {
         }
     }
 
+    fun pause() {
+        val current = _state.value
+        val mp = mediaPlayer ?: return
+        try {
+            if (mp.isPlaying) {
+                mp.pause()
+                _state.value = current.copy(isPlaying = false)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun resume() {
+        val current = _state.value
+        if (current.tracks.isEmpty()) return
+        val mp = mediaPlayer
+        if (mp == null) {
+            playAt(current.currentIndex.coerceIn(0, current.tracks.lastIndex))
+            return
+        }
+        try {
+            if (!mp.isPlaying) {
+                mp.start()
+                _state.value = current.copy(isPlaying = true, errorMessage = null)
+            }
+        } catch (_: Exception) {
+            playAt(current.currentIndex.coerceIn(0, current.tracks.lastIndex))
+        }
+    }
+
+    fun updateTracks(tracks: List<SoloMusicTrack>, loop: Boolean, autoPlayIfIdle: Boolean) {
+        val current = _state.value
+        if (tracks.isEmpty()) {
+            stopAndRelease()
+            _state.value = SoloAudioState(isLooping = loop)
+            return
+        }
+        val activeUri = current.currentTrack?.uri
+        val newActiveIdx = if (activeUri != null) tracks.indexOfFirst { it.uri == activeUri } else -1
+        if (mediaPlayer != null && newActiveIdx >= 0) {
+            _state.value = current.copy(
+                tracks = tracks,
+                currentIndex = newActiveIdx,
+                isLooping = loop,
+            )
+            try {
+                mediaPlayer?.isLooping = loop && tracks.size == 1
+            } catch (_: Exception) {
+            }
+            if (autoPlayIfIdle && !current.isPlaying) {
+                resume()
+            }
+        } else {
+            loadTracks(tracks = tracks, loop = loop, autoPlay = autoPlayIfIdle)
+        }
+    }
+
     fun togglePlayPause() {
         val current = _state.value
         if (current.tracks.isEmpty()) return
@@ -182,5 +239,6 @@ class SoloAudioController(private val context: Context) {
         } catch (_: Exception) {
         }
         mediaPlayer = null
+        _state.value = _state.value.copy(isPlaying = false)
     }
 }

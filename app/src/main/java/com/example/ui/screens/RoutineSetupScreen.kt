@@ -86,12 +86,14 @@ import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import com.example.data.RoutineEntity
 import com.example.data.RoutineNoteEntity
+import com.example.data.SoloActivityEntity
 import com.example.data.WEEKDAY_PAIRS
 import com.example.data.WORKOUT_TAGS
 import com.example.data.WorkoutEntity
 import com.example.data.WorkoutFlowEntity
 import com.example.data.decodeMusicTracks
 import com.example.data.isMainWorkout
+import com.example.data.isScheduledOn
 import com.example.data.orderedWorkoutIds
 import com.example.data.parseDaysList
 import com.example.reminders.VelonReminderScheduler
@@ -121,6 +123,7 @@ fun RoutineSetupScreen(
     onRemoveWorkoutFromRoutine: (WorkoutEntity) -> Unit,
     onReorderRoutineWorkouts: (routineId: Long, orderedIds: List<Long>) -> Unit,
     onAddSolo: () -> Unit,
+    onRemoveSoloFromRoutine: (SoloActivityEntity) -> Unit,
     onAddNote: (prompt: String, type: String, target: Int) -> Unit,
     onUpdateNote: (RoutineNoteEntity) -> Unit,
     onDeleteNote: (Long) -> Unit,
@@ -857,12 +860,12 @@ fun RoutineSetupScreen(
                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
                                         Text(
-                                            text = "Workout Flows",
+                                            text = "Auto-Play Flows",
                                             style = MaterialTheme.typography.titleLarge,
                                             color = c.onSurface,
                                         )
                                         Text(
-                                            text = "Run workouts automatically back-to-back in order",
+                                            text = "Optional shortcut to play back-to-back workouts automatically. Each workout keeps its own days, reminders, and logs.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = c.onSurfaceVariant,
                                         )
@@ -889,9 +892,9 @@ fun RoutineSetupScreen(
                                     ) {
                                         Text(
                                             text = if (localRoutineWorkouts.size < 2) {
-                                                "Add at least 2 workouts to this routine (e.g. Warm-up, Main, Cooldown) to chain them into a Flow."
+                                                "Add at least 2 workouts to this routine individually first. For back-to-back sessions, you can pack them into a Flow here to auto-play."
                                             } else {
-                                                "No flows yet. Create one to auto-run Warm-up → Main → Cooldown without returning to the routine page."
+                                                "No flows yet. For back-to-back workouts, pack them into a Flow to play them automatically — each workout still follows its own schedule and logs separately."
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = c.onSurfaceVariant,
@@ -901,21 +904,25 @@ fun RoutineSetupScreen(
                                 } else {
                                     routineFlows.forEach { flow ->
                                         val orderedWorkouts = flow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
-                                        val totalMin = orderedWorkouts.sumOf { estimateMinutes(it).first }
-                                        val daysLabel = flow.assignedDaysCsv
-                                            .split(",")
-                                            .map(String::trim)
-                                            .filter { it.isNotEmpty() }
-                                            .joinToString(" · ")
-                                            .ifBlank { "No days set" }
+                                        val breakSec = flow.breakBetweenWorkoutsSec.coerceIn(0, 600)
+                                        val totalBreakMin = if (orderedWorkouts.size >= 2) (breakSec * (orderedWorkouts.size - 1)) / 60 else 0
+                                        val totalMin = orderedWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
+                                        val sharedDays = WEEKDAY_PAIRS.map { it.first }.filter { day ->
+                                            orderedWorkouts.size >= 2 && orderedWorkouts.all { it.isScheduledOn(day) }
+                                        }
+                                        val daysLabel = if (sharedDays.isNotEmpty()) {
+                                            "Auto-play on ${sharedDays.joinToString(" · ")}"
+                                        } else {
+                                            "No shared scheduled days across these workouts"
+                                        }
 
                                         Surface(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .testTag("setup_flow_card_${flow.id}"),
                                             shape = RoundedCornerShape(14.dp),
-                                            color = c.surfaceContainerLow,
-                                            border = BorderStroke(1.dp, c.outlineVariant),
+                                            color = c.primaryContainer.copy(alpha = 0.12f),
+                                            border = BorderStroke(1.dp, c.primary.copy(alpha = 0.35f)),
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(12.dp),
@@ -930,10 +937,11 @@ fun RoutineSetupScreen(
                                                         modifier = Modifier.weight(1f),
                                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                                     ) {
+                                                        val breakLabel = if (breakSec > 0) " · ${breakSec}s BREAK" else ""
                                                         Text(
-                                                            text = "FLOW · ${orderedWorkouts.size} WORKOUT${if (orderedWorkouts.size != 1) "S" else ""} · ~$totalMin MIN",
+                                                            text = "AUTO-PLAY · ${orderedWorkouts.size} WORKOUT${if (orderedWorkouts.size != 1) "S" else ""}$breakLabel · ~$totalMin MIN",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = c.secondary,
+                                                            color = c.primary,
                                                         )
                                                         Text(
                                                             text = flow.name,
@@ -974,7 +982,10 @@ fun RoutineSetupScreen(
                                                         }
                                                     }
                                                 }
-                                                FlowSequenceStrip(workouts = orderedWorkouts)
+                                                FlowSequenceStrip(
+                                                    workouts = orderedWorkouts,
+                                                    breakBetweenSec = breakSec,
+                                                )
                                             }
                                         }
                                     }
@@ -1158,12 +1169,33 @@ fun RoutineSetupScreen(
                                     }
                                 }
                             }
-                            Icon(
-                                imageVector = Icons.Filled.DirectionsWalk,
-                                contentDescription = null,
-                                tint = c.tertiary,
-                                modifier = Modifier.size(24.dp),
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DirectionsWalk,
+                                    contentDescription = null,
+                                    tint = c.tertiary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onRemoveSoloFromRoutine(solo) }
+                                        .testTag("remove_solo_from_routine_${solo.id}"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Remove ${solo.name} from routine",
+                                        tint = c.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

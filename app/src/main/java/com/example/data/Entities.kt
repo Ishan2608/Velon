@@ -67,6 +67,7 @@ data class WorkoutFlowEntity(
     val assignedDaysCsv: String = "Mon,Wed,Fri",
     val reminderTime: String = "07:30",
     val sortOrder: Int = 0,
+    val breakBetweenWorkoutsSec: Int = 30,
 )
 
 fun WorkoutFlowEntity.orderedWorkoutIds(): List<Long> =
@@ -192,6 +193,23 @@ fun recentDaysIso(count: Int = 7): List<String> {
         }
         sdf.format(day.time)
     }
+}
+
+fun computeStreakDays(logs: List<SessionLogEntity>): Int {
+    if (logs.isEmpty()) return 0
+    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    val activeDates = logs.mapTo(HashSet()) { sdf.format(java.util.Date(it.completedAtMillis)) }
+    val cal = java.util.Calendar.getInstance()
+    if (sdf.format(cal.time) !in activeDates) {
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        if (sdf.format(cal.time) !in activeDates) return 0
+    }
+    var streak = 0
+    while (sdf.format(cal.time) in activeDates) {
+        streak++
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    }
+    return streak
 }
 
 @Entity(tableName = "quotes")

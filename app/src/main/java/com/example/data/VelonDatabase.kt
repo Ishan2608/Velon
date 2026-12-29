@@ -23,7 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TrackedValueEntity::class,
         TrackedValueEntryEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class VelonDatabase : RoomDatabase() {
@@ -133,6 +133,14 @@ abstract class VelonDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE workout_flows ADD COLUMN breakBetweenWorkoutsSec INTEGER NOT NULL DEFAULT 30"
+                )
+            }
+        }
+
         fun getInstance(context: Context): VelonDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -148,6 +156,7 @@ abstract class VelonDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
+                        MIGRATION_8_9,
                     )
                     .build()
                     .also { instance = it }

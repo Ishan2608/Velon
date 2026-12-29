@@ -27,6 +27,9 @@ data class VelonPreferences(
     val weeklySessionsDone: Int = 4,
     val weeklySessionsGoal: Int = 5,
     val weeklyActiveMinutes: Int = 168,
+    val focusTimerDurationSec: Int = 7 * 60,
+    val focusTimerMusicTracksJson: String = "[]",
+    val focusTimerLoopMusic: Boolean = true,
 )
 
 class PreferencesManager(private val context: Context) {
@@ -44,6 +47,10 @@ class PreferencesManager(private val context: Context) {
         val WEEKLY_MINUTES = intPreferencesKey("weekly_minutes")
         val HAS_INITIALIZED = booleanPreferencesKey("has_initialized")
         val PROGRESS_SEED_CLEANUP_DONE = booleanPreferencesKey("progress_seed_cleanup_v1")
+        val DEFAULT_QUOTES_SEEDED = booleanPreferencesKey("default_quotes_seeded_v1")
+        val FOCUS_TIMER_DURATION_SEC = intPreferencesKey("focus_timer_duration_sec")
+        val FOCUS_TIMER_MUSIC_JSON = stringPreferencesKey("focus_timer_music_json")
+        val FOCUS_TIMER_LOOP_MUSIC = booleanPreferencesKey("focus_timer_loop_music")
     }
 
     val preferences: Flow<VelonPreferences> = context.velonDataStore.data.map { prefs ->
@@ -59,6 +66,9 @@ class PreferencesManager(private val context: Context) {
             weeklySessionsDone = prefs[Keys.WEEKLY_DONE] ?: 4,
             weeklySessionsGoal = prefs[Keys.WEEKLY_GOAL] ?: 5,
             weeklyActiveMinutes = prefs[Keys.WEEKLY_MINUTES] ?: 168,
+            focusTimerDurationSec = prefs[Keys.FOCUS_TIMER_DURATION_SEC] ?: (7 * 60),
+            focusTimerMusicTracksJson = prefs[Keys.FOCUS_TIMER_MUSIC_JSON] ?: "[]",
+            focusTimerLoopMusic = prefs[Keys.FOCUS_TIMER_LOOP_MUSIC] ?: true,
         )
     }
 
@@ -89,18 +99,35 @@ class PreferencesManager(private val context: Context) {
         }
     }
 
-    suspend fun recordSessionStats(addedMinutes: Int, incrementGoalCount: Boolean = true) {
+    suspend fun setFocusTimerDuration(seconds: Int) {
+        context.velonDataStore.edit {
+            it[Keys.FOCUS_TIMER_DURATION_SEC] = seconds.coerceIn(1, 86_399)
+        }
+    }
+
+    suspend fun setFocusTimerMusic(tracksJson: String, loop: Boolean) {
+        context.velonDataStore.edit {
+            it[Keys.FOCUS_TIMER_MUSIC_JSON] = tracksJson
+            it[Keys.FOCUS_TIMER_LOOP_MUSIC] = loop
+        }
+    }
+
+    suspend fun recordSessionStats(
+        addedMinutes: Int,
+        incrementGoalCount: Boolean = true,
+        streakDays: Int? = null,
+    ) {
         context.velonDataStore.edit { prefs ->
             val currentDone = prefs[Keys.WEEKLY_DONE] ?: 4
             val currentMin = prefs[Keys.WEEKLY_MINUTES] ?: 168
-            val currentStreak = prefs[Keys.STREAK_DAYS] ?: 5
+            val currentStreak = prefs[Keys.STREAK_DAYS] ?: 0
             if (incrementGoalCount) {
                 prefs[Keys.WEEKLY_DONE] = currentDone + 1
             }
             if (addedMinutes > 0) {
                 prefs[Keys.WEEKLY_MINUTES] = currentMin + addedMinutes
             }
-            prefs[Keys.STREAK_DAYS] = currentStreak
+            prefs[Keys.STREAK_DAYS] = streakDays ?: currentStreak
         }
     }
 
@@ -123,6 +150,13 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setProgressSeedCleanupDone(done: Boolean) {
         context.velonDataStore.edit { it[Keys.PROGRESS_SEED_CLEANUP_DONE] = done }
+    }
+
+    suspend fun isDefaultQuotesSeeded(): Boolean =
+        context.velonDataStore.data.first()[Keys.DEFAULT_QUOTES_SEEDED] ?: false
+
+    suspend fun setDefaultQuotesSeeded(done: Boolean) {
+        context.velonDataStore.edit { it[Keys.DEFAULT_QUOTES_SEEDED] = done }
     }
 
     suspend fun clearAllStats() {

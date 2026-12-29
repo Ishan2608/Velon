@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.app.Activity
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.compose.animation.animateColorAsState
@@ -46,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,7 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.SoloAudioState
+import com.example.ui.FocusMode
 import com.example.ui.FocusStopwatchState
+import com.example.ui.FocusTimerState
 import com.example.ui.VelonUiState
 import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
@@ -99,11 +104,27 @@ private fun formatChronoFull(elapsedMs: Long): String =
 @Composable
 fun FocusStopwatchScreen(
     state: VelonUiState,
+    mode: FocusMode,
     stopwatch: FocusStopwatchState,
+    timer: FocusTimerState,
+    audioState: SoloAudioState,
+    onSelectMode: (FocusMode) -> Unit,
     onToggleRunning: () -> Unit,
     onLap: () -> Unit,
     onReset: () -> Unit,
     onLogSession: () -> Unit,
+    onSetTimerDuration: (Int) -> Unit,
+    onAddTimerMinute: () -> Unit,
+    onToggleTimerRunning: () -> Unit,
+    onResetTimer: () -> Unit,
+    onLogTimerSession: () -> Unit,
+    onAddTimerMusicTracks: (List<Uri>) -> Unit,
+    onRemoveTimerMusicTrack: (String) -> Unit,
+    onClearTimerMusic: () -> Unit,
+    onSetTimerLoopMusic: (Boolean) -> Unit,
+    onToggleTimerMusicPlayPause: () -> Unit,
+    onNextTimerTrack: () -> Unit,
+    onPrevTimerTrack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
@@ -111,20 +132,23 @@ fun FocusStopwatchScreen(
     val view = LocalView.current
 
     var nowMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var showDurationDialog by remember { mutableStateOf(false) }
 
-    // Smooth ~30fps ticker when running, anchored to elapsedRealtime() so there is zero drift
-    LaunchedEffect(stopwatch.isRunning) {
+    val anyRunning = stopwatch.isRunning || timer.isRunning
+
+    // Smooth ~30fps ticker when either mode is running, anchored to elapsedRealtime() so there is zero drift
+    LaunchedEffect(anyRunning) {
         nowMs = SystemClock.elapsedRealtime()
-        while (stopwatch.isRunning) {
+        while (anyRunning) {
             delay(33L)
             nowMs = SystemClock.elapsedRealtime()
         }
     }
 
-    // Keep screen awake while stopwatch is running if enabled in settings
-    DisposableEffect(stopwatch.isRunning, state.prefs.keepScreenAwakeEnabled) {
+    // Keep screen awake while stopwatch or timer is running if enabled in settings
+    DisposableEffect(anyRunning, state.prefs.keepScreenAwakeEnabled) {
         val window = (view.context as? Activity)?.window
-        val shouldKeepAwake = stopwatch.isRunning && state.prefs.keepScreenAwakeEnabled
+        val shouldKeepAwake = anyRunning && state.prefs.keepScreenAwakeEnabled
         if (shouldKeepAwake) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -206,6 +230,33 @@ fun FocusStopwatchScreen(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    val statusText = if (mode == FocusMode.Stopwatch) {
+                        when {
+                            stopwatch.isRunning -> "LIVE"
+                            hasElapsed -> "PAUSED"
+                            else -> "READY"
+                        }
+                    } else {
+                        when {
+                            timer.isFinished -> "DONE"
+                            timer.isRunning -> "LIVE"
+                            timer.elapsedBeforePauseMs > 0L -> "PAUSED"
+                            else -> "READY"
+                        }
+                    }
+                    val statusBg = when (statusText) {
+                        "DONE" -> c.success.copy(alpha = 0.2f)
+                        "LIVE" -> c.primaryContainer
+                        "PAUSED" -> c.secondaryContainer
+                        else -> c.surfaceContainerHigh
+                    }
+                    val statusFg = when (statusText) {
+                        "DONE" -> c.success
+                        "LIVE" -> c.onPrimaryContainer
+                        "PAUSED" -> c.onSecondaryContainer
+                        else -> c.onSurfaceVariant
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -218,42 +269,102 @@ fun FocusStopwatchScreen(
                                 color = c.onSurface,
                             )
                             Text(
-                                text = "Precision stopwatch & split tracker",
+                                text = if (mode == FocusMode.Stopwatch) {
+                                    "Precision stopwatch & split tracker"
+                                } else {
+                                    "Countdown timer with optional music"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.onSurfaceVariant,
                             )
                         }
                         Surface(
                             shape = CircleShape,
-                            color = when {
-                                stopwatch.isRunning -> c.primaryContainer
-                                hasElapsed -> c.secondaryContainer
-                                else -> c.surfaceContainerHigh
-                            },
+                            color = statusBg,
                         ) {
                             Text(
-                                text = when {
-                                    stopwatch.isRunning -> "LIVE"
-                                    hasElapsed -> "PAUSED"
-                                    else -> "READY"
-                                },
+                                text = statusText,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = SourceCodeProFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp,
                                 ),
-                                color = when {
-                                    stopwatch.isRunning -> c.onPrimaryContainer
-                                    hasElapsed -> c.onSecondaryContainer
-                                    else -> c.onSurfaceVariant
-                                },
+                                color = statusFg,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             )
                         }
                     }
+
+                    // Mode toggle: Stopwatch | Timer
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(c.surfaceContainerHigh)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FocusModeSegment(
+                            label = "Stopwatch",
+                            selected = mode == FocusMode.Stopwatch,
+                            onClick = { onSelectMode(FocusMode.Stopwatch) },
+                            testTag = "focus_mode_stopwatch_btn",
+                            modifier = Modifier.weight(1f),
+                        )
+                        FocusModeSegment(
+                            label = "Timer",
+                            selected = mode == FocusMode.Timer,
+                            onClick = { onSelectMode(FocusMode.Timer) },
+                            testTag = "focus_mode_timer_btn",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
+            if (mode == FocusMode.Timer) {
+                item(key = "timer_dial") {
+                    FocusTimerDialHero(
+                        timer = timer,
+                        remainingMs = timer.currentRemainingMs(nowMs),
+                    )
+                }
+
+                item(key = "timer_presets") {
+                    FocusTimerPresetRow(
+                        selectedDurationMs = timer.targetDurationMs,
+                        enabled = !timer.isRunning,
+                        onSelectDurationSec = onSetTimerDuration,
+                        onOpenCustomPicker = { showDurationDialog = true },
+                    )
+                }
+
+                item(key = "timer_controls") {
+                    FocusTimerControls(
+                        timer = timer,
+                        elapsedMs = timer.currentElapsedMs(nowMs),
+                        onToggleRunning = onToggleTimerRunning,
+                        onReset = onResetTimer,
+                        onAddMinute = onAddTimerMinute,
+                        onLogSession = onLogTimerSession,
+                        playCue = ::playCue,
+                    )
+                }
+
+                item(key = "timer_music") {
+                    FocusTimerMusicCard(
+                        timer = timer,
+                        audioState = audioState,
+                        onAddTracks = onAddTimerMusicTracks,
+                        onRemoveTrack = onRemoveTimerMusicTrack,
+                        onClearTracks = onClearTimerMusic,
+                        onSetLooping = onSetTimerLoopMusic,
+                        onToggleMusicPlayPause = onToggleTimerMusicPlayPause,
+                        onNextTrack = onNextTimerTrack,
+                        onPrevTrack = onPrevTimerTrack,
+                    )
+                }
+            } else {
             // Chrono Dial Hero
             item {
                 Box(
@@ -733,7 +844,58 @@ fun FocusStopwatchScreen(
                     }
                 }
             }
+            }
         }
+    }
+
+    if (showDurationDialog) {
+        FocusDurationPickerDialog(
+            initialDurationMs = timer.targetDurationMs,
+            onDismiss = { showDurationDialog = false },
+            onConfirmSeconds = { sec ->
+                showDurationDialog = false
+                onSetTimerDuration(sec)
+            },
+        )
+    }
+}
+
+@Composable
+private fun FocusModeSegment(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val c = VelonTokens.colors
+    val bg by animateColorAsState(
+        targetValue = if (selected) c.primaryContainer else c.surfaceContainerHigh,
+        animationSpec = tween(160),
+        label = "focus_mode_seg_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
+        animationSpec = tween(160),
+        label = "focus_mode_seg_fg",
+    )
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = fg,
+        )
     }
 }
 

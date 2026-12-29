@@ -23,20 +23,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -102,7 +97,6 @@ fun WorkoutsListScreen(
     var soloPendingAssign by remember { mutableStateOf<SoloActivityEntity?>(null) }
     var pendingSoloMusicPrompt by remember { mutableStateOf<SoloActivityEntity?>(null) }
     var promptLoopChoice by remember { mutableStateOf(true) }
-    var reorderMode by remember { mutableStateOf(false) }
 
     val sortedWorkouts = remember(state.workouts) {
         state.workouts.sortedWith(compareBy({ it.sortOrder }, { it.id }))
@@ -129,23 +123,9 @@ fun WorkoutsListScreen(
             localWorkouts = sortedWorkouts
         }
     }
-    LaunchedEffect(localWorkouts.size) {
-        if (localWorkouts.size <= 1) reorderMode = false
-    }
 
     val latestWorkouts by rememberUpdatedState(localWorkouts)
     val latestOnReorder by rememberUpdatedState(onReorderWorkouts)
-
-    fun moveWorkoutBy(index: Int, delta: Int) {
-        val target = index + delta
-        if (index !in localWorkouts.indices || target !in localWorkouts.indices) return
-        val updated = localWorkouts.toMutableList()
-        val item = updated.removeAt(index)
-        updated.add(target, item)
-        localWorkouts = updated
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        latestOnReorder(updated.map { it.id })
-    }
 
     fun handleWorkoutDrag(workoutId: Long, dy: Float) {
         val currentList = latestWorkouts
@@ -231,10 +211,7 @@ fun WorkoutsListScreen(
                                     .minimumInteractiveComponentSize()
                                     .clip(CircleShape)
                                     .background(if (selected) c.primaryContainer else Color.Transparent)
-                                    .clickable {
-                                        activeTab = key
-                                        if (key != "workouts") reorderMode = false
-                                    }
+                                    .clickable { activeTab = key }
                                     .padding(vertical = 10.dp, horizontal = 8.dp)
                                     .testTag(tag),
                                 contentAlignment = Alignment.Center,
@@ -433,7 +410,7 @@ fun WorkoutsListScreen(
                     }
                 }
             } else {
-            // Title + Reorder / +Add Buttons
+            // Title + Add Button
             item(key = "title_row") {
                 Row(
                     modifier = Modifier
@@ -450,78 +427,40 @@ fun WorkoutsListScreen(
                         )
                         if (localWorkouts.isNotEmpty()) {
                             Text(
-                                text = if (reorderMode) {
-                                    "Hold & drag any card or use arrows to reorder"
+                                text = if (localWorkouts.size > 1) {
+                                    "${localWorkouts.size} saved workouts · Hold & drag to reorder"
                                 } else {
-                                    "${localWorkouts.size} saved workout${if (localWorkouts.size > 1) "s" else ""}"
+                                    "1 saved workout"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (reorderMode) c.primary else c.onSurfaceVariant,
+                                color = c.onSurfaceVariant,
                             )
                         }
                     }
 
                     if (localWorkouts.isNotEmpty()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Button(
+                            onClick = onCreateWorkout,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = c.primaryContainer,
+                                contentColor = c.onPrimaryContainer,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("builder_add_workout_btn"),
                         ) {
-                            if (localWorkouts.size > 1) {
-                                Surface(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(CircleShape)
-                                        .clickable { reorderMode = !reorderMode }
-                                        .testTag("builder_reorder_toggle_btn"),
-                                    shape = CircleShape,
-                                    color = if (reorderMode) c.secondaryContainer else c.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, if (reorderMode) c.primary else c.outlineVariant),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (reorderMode) Icons.Filled.Check else Icons.Filled.SwapVert,
-                                            contentDescription = if (reorderMode) "Done reordering" else "Reorder workouts",
-                                            tint = if (reorderMode) c.onSecondaryContainer else c.onSurface,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = if (reorderMode) "Done" else "Order",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (reorderMode) c.onSecondaryContainer else c.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (!reorderMode) {
-                                Button(
-                                    onClick = onCreateWorkout,
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = c.primaryContainer,
-                                        contentColor = c.onPrimaryContainer,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("builder_add_workout_btn"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = "Add",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(start = 6.dp),
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "Add",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
                         }
                     }
                 }
@@ -602,15 +541,10 @@ fun WorkoutsListScreen(
                     }
                 }
             } else {
-                itemsIndexed(localWorkouts, key = { _, it -> it.id }) { idx, workout ->
+                itemsIndexed(localWorkouts, key = { _, it -> it.id }) { _, workout ->
                     val assignedRoutine = state.routines.firstOrNull { it.id == workout.routineId }
                     val roundCount = state.rounds.count { it.workoutId == workout.id }
                     val (estMin, _) = estimateMinutes(workout)
-                    val topLabel = if (assignedRoutine != null) {
-                        workout.assignedDaysCsv.replace(",", " · ").uppercase()
-                    } else {
-                        "UNSCHEDULED"
-                    }
                     val isDragging = draggingWorkoutId == workout.id
 
                     Box(
@@ -668,7 +602,7 @@ fun WorkoutsListScreen(
                                     }
                                 )
                                 .clip(RoundedCornerShape(20.dp))
-                                .clickable(enabled = !reorderMode) { onEditWorkout(workout.id) }
+                                .clickable { onEditWorkout(workout.id) }
                                 .testTag("builder_workout_card_${workout.id}"),
                         ) {
                             Column(
@@ -686,27 +620,17 @@ fun WorkoutsListScreen(
                                             .padding(end = 10.dp),
                                         verticalArrangement = Arrangement.spacedBy(3.dp),
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (workout.isMainWorkout()) c.primaryContainer else c.surfaceContainerHigh,
+                                            border = if (workout.isMainWorkout()) null else BorderStroke(1.dp, c.outlineVariant),
                                         ) {
                                             Text(
-                                                text = topLabel,
+                                                text = workout.tag,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = if (assignedRoutine != null) c.secondary else c.onSurfaceVariant,
+                                                color = if (workout.isMainWorkout()) c.onPrimaryContainer else c.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                             )
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (workout.isMainWorkout()) c.primaryContainer else c.surfaceContainerHigh,
-                                                border = if (workout.isMainWorkout()) null else BorderStroke(1.dp, c.outlineVariant),
-                                            ) {
-                                                Text(
-                                                    text = workout.tag,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (workout.isMainWorkout()) c.onPrimaryContainer else c.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                )
-                                            }
                                         }
                                         Text(
                                             text = workout.title,
@@ -722,107 +646,75 @@ fun WorkoutsListScreen(
                                         )
                                     }
 
-                                    if (reorderMode) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            IconButton(
-                                                onClick = { moveWorkoutBy(idx, -1) },
-                                                enabled = idx > 0,
-                                                modifier = Modifier.testTag("builder_move_up_workout_${workout.id}"),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.KeyboardArrowUp,
-                                                    contentDescription = "Move ${workout.title} up",
-                                                    tint = if (idx > 0) c.primary else c.outlineVariant,
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { moveWorkoutBy(idx, 1) },
-                                                enabled = idx < localWorkouts.lastIndex,
-                                                modifier = Modifier.testTag("builder_move_down_workout_${workout.id}"),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.KeyboardArrowDown,
-                                                    contentDescription = "Move ${workout.title} down",
-                                                    tint = if (idx < localWorkouts.lastIndex) c.primary else c.outlineVariant,
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(if (assignedRoutine != null) c.primaryContainer else c.surfaceContainerHigh)
-                                                .clickable { onPlayWorkout(workout.id) }
-                                                .testTag("builder_play_card_${workout.id}"),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.PlayArrow,
-                                                contentDescription = "Play ${workout.title}",
-                                                tint = if (assignedRoutine != null) c.onPrimaryContainer else c.onSurface,
-                                                modifier = Modifier.size(26.dp),
-                                            )
-                                        }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(if (assignedRoutine != null) c.primaryContainer else c.surfaceContainerHigh)
+                                            .clickable { onPlayWorkout(workout.id) }
+                                            .testTag("builder_play_card_${workout.id}"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PlayArrow,
+                                            contentDescription = "Play ${workout.title}",
+                                            tint = if (assignedRoutine != null) c.onPrimaryContainer else c.onSurface,
+                                            modifier = Modifier.size(26.dp),
+                                        )
                                     }
                                 }
 
-                                if (!reorderMode) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = workout.description.ifBlank {
-                                                if (assignedRoutine != null) assignedRoutine.name else "Tap to add rounds & exercises"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = c.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = workout.description.ifBlank {
+                                            if (assignedRoutine != null) assignedRoutine.name else "Tap to add rounds & exercises"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
 
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onEditWorkout(workout.id) }
+                                                .testTag("builder_edit_card_${workout.id}"),
+                                            contentAlignment = Alignment.Center,
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(32.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable { onEditWorkout(workout.id) }
-                                                    .testTag("builder_edit_card_${workout.id}"),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Edit,
-                                                    contentDescription = "Edit ${workout.title}",
-                                                    tint = c.primary,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(32.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable { workoutPendingDelete = workout }
-                                                    .testTag("builder_delete_card_${workout.id}"),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.DeleteOutline,
-                                                    contentDescription = "Delete ${workout.title}",
-                                                    tint = c.onSurfaceVariant,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
+                                            Icon(
+                                                imageVector = Icons.Filled.Edit,
+                                                contentDescription = "Edit ${workout.title}",
+                                                tint = c.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .clickable { workoutPendingDelete = workout }
+                                                .testTag("builder_delete_card_${workout.id}"),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DeleteOutline,
+                                                contentDescription = "Delete ${workout.title}",
+                                                tint = c.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp),
+                                            )
                                         }
                                     }
                                 }
@@ -831,36 +723,34 @@ fun WorkoutsListScreen(
                     }
                 }
 
-                if (!reorderMode) {
-                    item(key = "create_bottom_cta") {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .clickable(onClick = onCreateWorkout)
-                                .testTag("builder_create_bottom_btn"),
-                            shape = RoundedCornerShape(18.dp),
-                            color = c.surfaceContainerLow,
-                            border = BorderStroke(1.dp, c.outline),
+                item(key = "create_bottom_cta") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable(onClick = onCreateWorkout)
+                            .testTag("builder_create_bottom_btn"),
+                        shape = RoundedCornerShape(18.dp),
+                        color = c.surfaceContainerLow,
+                        border = BorderStroke(1.dp, c.outline),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 15.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 15.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AddCircle,
-                                    contentDescription = null,
-                                    tint = c.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = "  Create New Workout",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = c.onSurface,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.AddCircle,
+                                contentDescription = null,
+                                tint = c.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "  Create New Workout",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = c.onSurface,
+                            )
                         }
                     }
                 }

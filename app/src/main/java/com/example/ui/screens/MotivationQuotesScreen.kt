@@ -414,31 +414,29 @@ fun MotivationQuotesScreen(
                                 )
                             }
 
-                            if (state.quotes.size > 1) {
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(c.surfaceContainer)
-                                        .border(1.dp, c.outlineVariant, CircleShape)
-                                        .clickable {
-                                            if (editingQuote?.id == quote.id) {
-                                                editingQuote = null
-                                                quoteInput = ""
-                                            }
-                                            onDeleteQuote(quote.id)
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(c.surfaceContainer)
+                                    .border(1.dp, c.outlineVariant, CircleShape)
+                                    .clickable {
+                                        if (editingQuote?.id == quote.id) {
+                                            editingQuote = null
+                                            quoteInput = ""
                                         }
-                                        .testTag("delete_quote_${quote.id}"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete quote",
-                                        tint = c.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                                        onDeleteQuote(quote.id)
+                                    }
+                                    .testTag("delete_quote_${quote.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Delete quote",
+                                    tint = c.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
                         }
                     }

@@ -710,11 +710,11 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
     // ── Live Seasonal Calm Monochrome Themes (with Ambient Particles) ────────
     VelonThemePair(
         id = "spring",
-        name = "Spring",
+        name = "Blossom",
         subtitle = "Soft sakura petals",
         dark = buildDarkPalette(
             id = "spring",
-            name = "Spring",
+            name = "Blossom",
             subtitle = "Soft sakura petals",
             ground = 0xFF161318,
             lowest = 0xFF100E12,
@@ -737,7 +737,7 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
         ),
         light = buildLightPalette(
             id = "spring",
-            name = "Spring",
+            name = "Blossom",
             subtitle = "Soft sakura petals",
             ground = 0xFFF2E8EE,
             lowest = 0xFFE8DCE3,
@@ -761,11 +761,11 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
     ),
     VelonThemePair(
         id = "summer",
-        name = "Summer",
+        name = "Gold",
         subtitle = "Warm golden sunlight",
         dark = buildDarkPalette(
             id = "summer",
-            name = "Summer",
+            name = "Gold",
             subtitle = "Warm golden sunlight",
             ground = 0xFF171510,
             lowest = 0xFF110F0B,
@@ -788,7 +788,7 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
         ),
         light = buildLightPalette(
             id = "summer",
-            name = "Summer",
+            name = "Gold",
             subtitle = "Warm golden sunlight",
             ground = 0xFFF0EAD9,
             lowest = 0xFFE6DEC9,
@@ -812,11 +812,11 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
     ),
     VelonThemePair(
         id = "autumn",
-        name = "Autumn",
+        name = "Fall",
         subtitle = "Crisp amber leaves",
         dark = buildDarkPalette(
             id = "autumn",
-            name = "Autumn",
+            name = "Fall",
             subtitle = "Crisp amber leaves",
             ground = 0xFF181210,
             lowest = 0xFF120D0B,
@@ -839,7 +839,7 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
         ),
         light = buildLightPalette(
             id = "autumn",
-            name = "Autumn",
+            name = "Fall",
             subtitle = "Crisp amber leaves",
             ground = 0xFFEDE2DA,
             lowest = 0xFFE3D5CB,
@@ -863,11 +863,11 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
     ),
     VelonThemePair(
         id = "winter",
-        name = "Winter",
+        name = "Cold",
         subtitle = "Arctic frost & snowfall",
         dark = buildDarkPalette(
             id = "winter",
-            name = "Winter",
+            name = "Cold",
             subtitle = "Arctic frost & snowfall",
             ground = 0xFF10151C,
             lowest = 0xFF0A0E14,
@@ -890,7 +890,7 @@ val VelonThemePairs: List<VelonThemePair> = listOf(
         ),
         light = buildLightPalette(
             id = "winter",
-            name = "Winter",
+            name = "Cold",
             subtitle = "Arctic frost & snowfall",
             ground = 0xFFE3EBF2,
             lowest = 0xFFD7E2EC,

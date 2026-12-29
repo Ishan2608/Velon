@@ -78,7 +78,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun VelonApp(vm: VelonViewModel = viewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val focusMode by vm.focusMode.collectAsStateWithLifecycle()
     val focusStopwatch by vm.focusStopwatch.collectAsStateWithLifecycle()
+    val focusTimer by vm.focusTimer.collectAsStateWithLifecycle()
+    val focusAudioState by vm.focusAudioState.collectAsStateWithLifecycle()
     val toastMessage by vm.toastMessage.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -98,7 +101,6 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
         VelonTab.Builder.route,
         VelonTab.Focus.route,
         VelonTab.Progress.route,
-        VelonTab.Settings.route,
     )
 
     val isDark = state.prefs.isDarkMode
@@ -188,6 +190,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             state = state,
                             estimateMinutes = { vm.estimateWorkoutMinutes(it) },
                             onOpenQuotes = { navController.navigate("quotes") },
+                            onOpenSettings = { navController.navigate("settings") },
                             onOpenRoutineDetails = { routineId ->
                                 vm.selectRoutine(routineId)
                                 navController.navigate("routine_details")
@@ -309,6 +312,9 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                 vm.setTargetAddRound(null)
                                 vm.setTargetSoloRoutine(state.currentRoutine?.id ?: 0L)
                                 navController.navigate("add_exercise/solo")
+                            },
+                            onRemoveSoloFromRoutine = { solo ->
+                                vm.assignSoloToRoutine(solo, 0L)
                             },
                             onAddNote = vm::addNote,
                             onUpdateNote = vm::updateNote,
@@ -454,6 +460,10 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                 val nextId = f.workoutIds.getOrNull(f.currentIndex + 1)
                                 if (nextId != null) state.workouts.firstOrNull { it.id == nextId }?.title else null
                             }
+                            val flowBreakAfterSec = activeFlow?.let { f ->
+                                if (f.currentIndex < f.workoutIds.lastIndex) f.breakBetweenWorkoutsSec.coerceIn(0, 600) else 0
+                            } ?: 0
+                            val skipInitialPrepare = activeFlow != null && activeFlow.currentIndex > 0 && activeFlow.breakBetweenWorkoutsSec > 0
                             key(workout.id, activeFlow?.flowId, activeFlow?.currentIndex) {
                                 ActivePlayerScreen(
                                     workout = workout,
@@ -462,6 +472,8 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                     keepScreenAwake = state.prefs.keepScreenAwakeEnabled,
                                     flowLabel = flowLabel,
                                     nextFlowWorkoutTitle = nextFlowWorkoutTitle,
+                                    flowBreakAfterSec = flowBreakAfterSec,
+                                    skipInitialPrepare = skipInitialPrepare,
                                     onExit = {
                                         vm.exitPlayer()
                                         navController.popBackStack()
@@ -515,11 +527,27 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                     composable(VelonTab.Focus.route) {
                         FocusStopwatchScreen(
                             state = state,
+                            mode = focusMode,
                             stopwatch = focusStopwatch,
+                            timer = focusTimer,
+                            audioState = focusAudioState,
+                            onSelectMode = vm::setFocusMode,
                             onToggleRunning = vm::toggleFocusStopwatch,
                             onLap = vm::recordFocusLap,
                             onReset = vm::resetFocusStopwatch,
                             onLogSession = vm::logFocusSession,
+                            onSetTimerDuration = vm::setFocusTimerDuration,
+                            onAddTimerMinute = { vm.addFocusTimerSeconds(60) },
+                            onToggleTimerRunning = vm::toggleFocusTimer,
+                            onResetTimer = vm::resetFocusTimer,
+                            onLogTimerSession = vm::logFocusTimerSession,
+                            onAddTimerMusicTracks = vm::addFocusTimerMusicTracks,
+                            onRemoveTimerMusicTrack = vm::removeFocusTimerMusicTrack,
+                            onClearTimerMusic = vm::clearFocusTimerMusic,
+                            onSetTimerLoopMusic = vm::setFocusTimerLoopMusic,
+                            onToggleTimerMusicPlayPause = vm::toggleFocusTimerMusicPlayPause,
+                            onNextTimerTrack = vm::skipNextFocusTimerTrack,
+                            onPrevTimerTrack = vm::skipPrevFocusTimerTrack,
                         )
                     }
 
@@ -529,8 +557,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             onUpdateRoutine = vm::updateRoutine,
                             onCompleteRoutine = vm::completeRoutine,
                             onViewVault = {
-                                navController.navigate(VelonTab.Settings.route) {
-                                    popUpTo(VelonTab.Routine.route) { saveState = true }
+                                navController.navigate("settings") {
                                     launchSingleTop = true
                                 }
                             },
@@ -553,13 +580,15 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                         )
                     }
 
-                    composable(VelonTab.Settings.route) {
+                    composable("settings") {
                         SettingsScreen(
                             state = state,
                             onBack = {
-                                navController.navigate(VelonTab.Routine.route) {
-                                    popUpTo(VelonTab.Routine.route) { saveState = true }
-                                    launchSingleTop = true
+                                if (!navController.popBackStack()) {
+                                    navController.navigate(VelonTab.Routine.route) {
+                                        popUpTo(VelonTab.Routine.route) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
                                 }
                             },
                             onSelectTheme = vm::setTheme,

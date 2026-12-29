@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,9 +122,9 @@ fun SoloPlayerScreen(
     }
 
     val totalSeconds = remember(solo.durationMin) { (solo.durationMin.coerceAtLeast(1)) * 60 }
-    var remainingSeconds by remember(solo.id) { mutableIntStateOf(totalSeconds) }
-    var elapsedSeconds by remember(solo.id) { mutableIntStateOf(0) }
-    var isPaused by remember { mutableStateOf(false) }
+    var remainingSeconds by rememberSaveable(solo.id) { mutableIntStateOf(totalSeconds) }
+    var elapsedSeconds by rememberSaveable(solo.id) { mutableIntStateOf(0) }
+    var isPaused by rememberSaveable { mutableStateOf(false) }
 
     val addMoreAudioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
