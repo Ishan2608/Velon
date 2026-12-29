@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -65,7 +64,10 @@ import com.example.data.isScheduledOn
 import com.example.data.isScheduledOnDay
 import com.example.data.orderedWorkoutIds
 import com.example.data.parseDaysList
+import com.example.data.RoutineNoteEntity
+import com.example.reminders.VelonReminderScheduler
 import com.example.ui.VelonUiState
+import com.example.ui.components.DailyConstraintsCard
 import com.example.ui.components.MotivationQuoteCard
 import com.example.ui.components.SoloMusicPromptDialog
 import com.example.ui.components.UpNextHeroCard
@@ -94,6 +96,9 @@ fun HomeScreen(
     onStartSolo: (solo: SoloActivityEntity, playMusic: Boolean, loopMusic: Boolean) -> Unit,
     onToggleSoloLogged: (SoloActivityEntity) -> Unit,
     onMarkWorkoutDone: (WorkoutEntity) -> Unit,
+    onNoteCounterDelta: (RoutineNoteEntity, Int) -> Unit,
+    onNoteYesNo: (RoutineNoteEntity, Boolean) -> Unit,
+    onNoteTextSave: (RoutineNoteEntity, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
@@ -127,11 +132,18 @@ fun HomeScreen(
         } else emptyList()
     }
     val routineSolos = remember(activeRoutine?.id, state.soloActivities) {
+        state.soloActivities
+            .filter { it.routineId == 0L || (activeRoutine != null && it.routineId == activeRoutine.id) }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+    }
+    val todayIso = remember { VelonReminderScheduler.todayIso() }
+    val routineNotes = remember(activeRoutine?.id, state.notes) {
         if (activeRoutine != null) {
-            state.soloActivities
-                .filter { it.routineId == activeRoutine.id }
-                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+            state.notes.filter { it.routineId == activeRoutine.id }
         } else emptyList()
+    }
+    val todayNoteLogsById = remember(state.noteDailyLogs, todayIso) {
+        state.noteDailyLogs.filter { it.dateIso == todayIso }.associateBy { it.noteId }
     }
 
     val todayLogs = remember(state.sessionLogs, todayStartMillis, tomorrowStartMillis) {
@@ -227,48 +239,47 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            item {
-                VelonBrandHeader(streakDays = state.prefs.streakDays)
-            }
-
-            // Title + Date + Daily Motivation Card
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
+            // Header + Title + Daily Motivation Card
+            item(key = "home_header_and_quote") {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    VelonBrandHeader(streakDays = state.prefs.streakDays)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            text = "Home",
-                            style = MaterialTheme.typography.displayLarge,
-                            color = c.onSurface,
-                        )
-                        Text(
-                            text = todayLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.onSurfaceVariant,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(
+                                text = "Home",
+                                style = MaterialTheme.typography.displayLarge,
+                                color = c.onSurface,
+                            )
+                            Text(
+                                text = todayLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = c.onSurfaceVariant,
+                            )
+                        }
+
+                        MotivationQuoteCard(
+                            quoteText = activeQuote?.text,
+                            onOpenQuotes = onOpenQuotes,
                         )
                     }
-
-                    MotivationQuoteCard(
-                        quoteText = activeQuote?.text,
-                        onOpenQuotes = onOpenQuotes,
-                    )
                 }
             }
 
             // Up Next Section
-            item {
+            item(key = "home_up_next") {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -596,13 +607,17 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
 
-                    // Today's Progress Checklist (done vs remaining)
-                    if (activeRoutine != null && todayTotalCount > 0) {
+            // Today's Progress Checklist (done vs remaining) as its own parent section
+            if (activeRoutine != null && todayTotalCount > 0) {
+                item(key = "home_today_progress") {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         VelonCard(containerColor = c.surfaceContainerLow) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -790,36 +805,54 @@ fun HomeScreen(
                 }
             }
 
-            // Routines List Header
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Routines",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = c.onSurface,
-                    )
-                    Text(
-                        text = "+ New Routine",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = c.primary,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clickable(onClick = onCreateRoutineFlow)
-                            .padding(horizontal = 6.dp, vertical = 6.dp)
-                            .testTag("home_new_routine_link"),
-                    )
+            // Today's Daily Constraints (counters, yes/no check-ins, daily notes)
+            if (activeRoutine != null && routineNotes.isNotEmpty()) {
+                item(key = "home_daily_constraints") {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        DailyConstraintsCard(
+                            title = "Today's Constraints",
+                            dateLabel = todayLabel,
+                            notes = routineNotes,
+                            todayLogsByNoteId = todayNoteLogsById,
+                            onNoteCounterDelta = onNoteCounterDelta,
+                            onNoteYesNo = onNoteYesNo,
+                            onNoteTextSave = onNoteTextSave,
+                            onEditConstraints = { onOpenRoutineDetails(activeRoutine.id) },
+                            showEmptyState = false,
+                        )
+                    }
                 }
             }
 
-            if (state.activeRoutines.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+            // Routines Section (header + cards grouped with even 12.dp spacing)
+            item(key = "home_routines_section") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Routines",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = c.onSurface,
+                        )
+                        Text(
+                            text = "+ New Routine",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = c.primary,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable(onClick = onCreateRoutineFlow)
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .testTag("home_new_routine_link"),
+                        )
+                    }
+
+                    if (state.activeRoutines.isEmpty()) {
                         VelonCard(containerColor = c.surfaceContainerLow) {
                             Column(
                                 modifier = Modifier.padding(18.dp),
@@ -837,91 +870,90 @@ fun HomeScreen(
                                 )
                             }
                         }
-                    }
-                }
-            } else {
-                items(state.activeRoutines, key = { it.id }) { routine ->
-                    val isSelected = routine.id == activeRoutine?.id
-                    val wList = state.workouts.filter { it.routineId == routine.id }
-                    val sList = state.soloActivities.filter { it.routineId == routine.id }
-                    val daysUsed = (wList.flatMap { it.assignedDaysCsv.parseDaysList() } +
-                        sList.flatMap { it.assignedDaysCsv.parseDaysList() }).toSet()
-                    val orderedDays = WEEKDAY_ORDER.filter { it in daysUsed }
-                    val daySummary = when {
-                        orderedDays.isEmpty() -> "No days set"
-                        orderedDays.size == 7 -> "Mon – Sun"
-                        else -> orderedDays.joinToString(" · ")
-                    }
-                    val countSummary = "${wList.size} workout${if (wList.size != 1) "s" else ""}, ${sList.size} solo"
+                    } else {
+                        state.activeRoutines.forEach { routine ->
+                            val isSelected = routine.id == activeRoutine?.id
+                            val wList = state.workouts.filter { it.routineId == routine.id }
+                            val sList = state.soloActivities.filter { it.routineId == routine.id }
+                            val daysUsed = (wList.flatMap { it.assignedDaysCsv.parseDaysList() } +
+                                sList.flatMap { it.assignedDaysCsv.parseDaysList() }).toSet()
+                            val orderedDays = WEEKDAY_ORDER.filter { it in daysUsed }
+                            val daySummary = when {
+                                orderedDays.isEmpty() -> "No days set"
+                                orderedDays.size == 7 -> "Mon – Sun"
+                                else -> orderedDays.joinToString(" · ")
+                            }
+                            val countSummary = "${wList.size} workout${if (wList.size != 1) "s" else ""}, ${sList.size} solo"
 
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onOpenRoutineDetails(routine.id) }
-                            .testTag("home_routine_card_${routine.id}"),
-                        shape = RoundedCornerShape(10.dp),
-                        color = c.surfaceContainer,
-                        border = BorderStroke(1.dp, if (isSelected) c.primary.copy(alpha = 0.55f) else c.outlineVariant),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 22.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onOpenRoutineDetails(routine.id) }
+                                    .testTag("home_routine_card_${routine.id}"),
+                                shape = RoundedCornerShape(10.dp),
+                                color = c.surfaceContainer,
+                                border = BorderStroke(1.dp, if (isSelected) c.primary.copy(alpha = 0.55f) else c.outlineVariant),
                             ) {
                                 Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 22.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text(
-                                        text = routine.name,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = c.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (isSelected) c.secondaryContainer else c.surfaceContainerHigh,
-                                        border = if (isSelected) null else BorderStroke(1.dp, c.outlineVariant),
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                text = routine.name,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = c.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (isSelected) c.secondaryContainer else c.surfaceContainerHigh,
+                                                border = if (isSelected) null else BorderStroke(1.dp, c.outlineVariant),
+                                            ) {
+                                                Text(
+                                                    text = if (isSelected) "Active" else "Scheduled",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (isSelected) c.onSecondaryContainer else c.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            text = if (isSelected) "Active" else "Scheduled",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) c.onSecondaryContainer else c.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            text = "$daySummary · $countSummary",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Open ${routine.name}",
+                                        tint = c.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp),
+                                    )
                                 }
-                                Text(
-                                    text = "$daySummary · $countSummary",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Open ${routine.name}",
-                                tint = c.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp),
-                            )
                         }
                     }
                 }
             }
 
             // CREATE Quick Actions Row
-            item {
+            item(key = "home_create_actions") {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = "CREATE",
@@ -930,7 +962,7 @@ fun HomeScreen(
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         HomeCreateTileButton(
                             label = "Routine",

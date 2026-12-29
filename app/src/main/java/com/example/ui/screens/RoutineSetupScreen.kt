@@ -153,6 +153,10 @@ fun RoutineSetupScreen(
     val routineNotes = if (currentRoutine != null) {
         state.notes.filter { it.routineId == currentRoutine.id }
     } else emptyList()
+    val todayIso = remember { com.example.reminders.VelonReminderScheduler.todayIso() }
+    val todayNoteLogsById = remember(state.noteDailyLogs, todayIso) {
+        state.noteDailyLogs.filter { it.dateIso == todayIso }.associateBy { it.noteId }
+    }
     val routineFlows = remember(currentRoutine?.id, state.flows) {
         if (currentRoutine != null) {
             state.flows
@@ -1173,12 +1177,12 @@ fun RoutineSetupScreen(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Notes & Constraints",
+                                    text = "Daily Notes & Constraints",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = c.onSurface,
                                 )
                                 Text(
-                                    text = "Trackable targets, Yes/No check-ins, or reminders",
+                                    text = "Counter targets, Yes/No check-ins, or notes — reset every day",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = c.onSurfaceVariant,
                                 )
@@ -1202,11 +1206,13 @@ fun RoutineSetupScreen(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
+                                            val todayLog = todayNoteLogsById[note.id]
+                                            val todayCount = (todayLog?.counterValue ?: 0).coerceIn(0, note.dailyTarget.coerceAtLeast(1))
                                             Text(
                                                 text = when (note.type) {
-                                                    "counter" -> "COUNTER · TARGET ${note.dailyTarget} / DAY"
-                                                    "yesno" -> "CHECK-IN · YES / NO"
-                                                    else -> "REMINDER · TEXT NOTE"
+                                                    "counter" -> "DAILY COUNTER · TARGET ${note.dailyTarget} / DAY"
+                                                    "yesno" -> "DAILY CHECK-IN · YES / NO"
+                                                    else -> "DAILY NOTE · RESETS EACH DAY"
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (note.type == "yesno") c.tertiary else c.secondary,
@@ -1218,12 +1224,17 @@ fun RoutineSetupScreen(
                                             )
                                             Text(
                                                 text = when (note.type) {
-                                                    "counter" -> "${note.currentCount}/${note.dailyTarget} today"
-                                                    "yesno" -> "Daily Yes / No"
-                                                    else -> "Pinned reminder"
+                                                    "counter" -> "$todayCount/${note.dailyTarget} today"
+                                                    "yesno" -> when (todayLog?.yesNoState ?: 0) {
+                                                        1 -> "Yes today"
+                                                        -1 -> "No today"
+                                                        else -> "Not logged today"
+                                                    }
+                                                    else -> todayLog?.noteText?.takeIf { it.isNotBlank() } ?: "No note logged today"
                                                 },
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = c.onSurfaceVariant,
+                                                maxLines = 1,
                                             )
                                         }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1288,7 +1299,7 @@ fun RoutineSetupScreen(
                                             .padding(4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        listOf("counter" to "Counter", "yesno" to "Yes / No", "text" to "Reminder").forEach { (key, lbl) ->
+                                        listOf("counter" to "Counter", "yesno" to "Yes / No", "text" to "Daily Note").forEach { (key, lbl) ->
                                             val active = noteType == key
                                             Box(
                                                 modifier = Modifier

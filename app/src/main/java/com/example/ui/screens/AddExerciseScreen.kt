@@ -12,7 +12,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.audio.persistAudioReadPermission
 import com.example.audio.resolveAudioDisplayName
+import com.example.data.RoutineEntity
 import com.example.data.SoloMusicTrack
 import com.example.data.encodeMusicTracks
 import com.example.ui.components.VelonCard
@@ -95,6 +98,8 @@ private val QUICK_PRESETS = listOf(
 fun AddExerciseScreen(
     roundTitle: String,
     initialMode: String = "timed",
+    routines: List<RoutineEntity> = emptyList(),
+    initialSoloRoutineId: Long = 0L,
     onClose: () -> Unit,
     onAddTimedOrRep: (name: String, type: String, workSec: Int, breakSec: Int, sets: Int, reps: Int) -> Unit,
     onAddSolo: (
@@ -104,6 +109,7 @@ fun AddExerciseScreen(
         musicTracksJson: String,
         loopMusic: Boolean,
         reminderTime: String,
+        routineId: Long,
     ) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -121,6 +127,15 @@ fun AddExerciseScreen(
     var soloDurationMin by remember { mutableStateOf("40") }
     var soloSelectedDays by remember { mutableStateOf(setOf("Mon", "Wed", "Fri")) }
     var soloReminderTime by remember { mutableStateOf("07:30") }
+    var selectedSoloRoutineId by remember {
+        mutableStateOf(
+            if (initialSoloRoutineId != 0L && routines.any { it.id == initialSoloRoutineId }) {
+                initialSoloRoutineId
+            } else {
+                0L
+            }
+        )
+    }
     var showReminderTimePicker by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -244,7 +259,12 @@ fun AddExerciseScreen(
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("Exercise Name", style = MaterialTheme.typography.labelMedium) },
+                                label = {
+                                    Text(
+                                        text = if (selectedType == "solo") "Activity Name" else "Exercise Name",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -325,6 +345,64 @@ fun AddExerciseScreen(
                                             accentText = true,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
+
+                                        if (routines.isNotEmpty()) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text(
+                                                    text = "ASSIGN TO (OPTIONAL)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = c.onSurfaceVariant,
+                                                )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    val standaloneActive = selectedSoloRoutineId == 0L
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .clip(CircleShape)
+                                                            .clickable { selectedSoloRoutineId = 0L }
+                                                            .testTag("solo_routine_standalone"),
+                                                        shape = CircleShape,
+                                                        color = if (standaloneActive) c.tertiaryContainer else c.surfaceContainerLow,
+                                                        border = BorderStroke(1.dp, if (standaloneActive) c.tertiary else c.outlineVariant),
+                                                    ) {
+                                                        Text(
+                                                            text = "Standalone",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (standaloneActive) c.onTertiaryContainer else c.onSurfaceVariant,
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                            maxLines = 1,
+                                                        )
+                                                    }
+                                                    routines.forEach { routine ->
+                                                        val active = selectedSoloRoutineId == routine.id
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .minimumInteractiveComponentSize()
+                                                                .clip(CircleShape)
+                                                                .clickable { selectedSoloRoutineId = routine.id }
+                                                                .testTag("solo_routine_${routine.id}"),
+                                                            shape = CircleShape,
+                                                            color = if (active) c.primaryContainer else c.surfaceContainerLow,
+                                                            border = BorderStroke(1.dp, if (active) c.primary else c.outlineVariant),
+                                                        ) {
+                                                            Text(
+                                                                text = routine.name,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
 
                                         // 7-Day Multi-Select Picker
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -745,6 +823,7 @@ fun AddExerciseScreen(
                                 encodeMusicTracks(tracksToSave),
                                 loopMusic,
                                 soloReminderTime,
+                                selectedSoloRoutineId,
                             )
                         } else {
                             onAddTimedOrRep(

@@ -57,7 +57,9 @@ import com.example.data.isMainWorkout
 import com.example.data.isScheduledOn
 import com.example.data.isScheduledOnDay
 import com.example.data.orderedWorkoutIds
+import com.example.reminders.VelonReminderScheduler
 import com.example.ui.VelonUiState
+import com.example.ui.components.DailyConstraintsCard
 import com.example.ui.components.FlowSequenceStrip
 import com.example.ui.components.MotivationQuoteCard
 import com.example.ui.components.SoloMusicPromptDialog
@@ -96,6 +98,7 @@ fun RoutineDetailsScreen(
     onToggleSoloLogged: (SoloActivityEntity) -> Unit,
     onNoteCounterDelta: (RoutineNoteEntity, Int) -> Unit,
     onNoteYesNo: (RoutineNoteEntity, Boolean) -> Unit,
+    onNoteTextSave: (RoutineNoteEntity, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
@@ -129,6 +132,13 @@ fun RoutineDetailsScreen(
         .sortedWith(compareBy({ it.sortOrder }, { it.id }))
     val routineSolos = state.soloActivities.filter { it.routineId == currentRoutine.id }
     val routineNotes = state.notes.filter { it.routineId == currentRoutine.id }
+    val todayIso = remember { VelonReminderScheduler.todayIso() }
+    val todayDateLabel = remember {
+        java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault()).format(java.util.Date())
+    }
+    val todayNoteLogsById = remember(state.noteDailyLogs, todayIso) {
+        state.noteDailyLogs.filter { it.dateIso == todayIso }.associateBy { it.noteId }
+    }
 
     val dayFlows = routineFlows.filter { flow ->
         flow.isScheduledOn(state.selectedDay) &&
@@ -730,152 +740,20 @@ fun RoutineDetailsScreen(
                 }
             }
 
-            // Routine Notes & Constraints
+            // Daily Notes & Constraints
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    VelonCard {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Routine Notes & Constraints",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = c.onSurface,
-                                )
-                                Text(
-                                    text = "Edit",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.primary,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clickable(onClick = onEditRoutine)
-                                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                                        .testTag("edit_notes_link"),
-                                )
-                            }
-
-                            if (routineNotes.isEmpty()) {
-                                Text(
-                                    text = "No daily targets or check-ins yet. Tap Edit to add one.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.onSurfaceVariant,
-                                )
-                            } else {
-                                routineNotes.forEach { note ->
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = c.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(14.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                            ) {
-                                                Text(
-                                                    text = when (note.type) {
-                                                        "counter" -> "DAILY TARGET"
-                                                        "yesno" -> "CHECK-IN"
-                                                        else -> "REMINDER"
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (note.type == "yesno") c.tertiary else c.secondary,
-                                                )
-                                                Text(
-                                                    text = note.prompt,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = c.onSurface,
-                                                )
-                                            }
-                                            when (note.type) {
-                                                "counter" -> {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    ) {
-                                                        Surface(
-                                                            modifier = Modifier
-                                                                .minimumInteractiveComponentSize()
-                                                                .size(32.dp)
-                                                                .clip(CircleShape)
-                                                                .clickable { onNoteCounterDelta(note, -1) },
-                                                            shape = CircleShape,
-                                                            color = c.surfaceContainerHigh,
-                                                            border = BorderStroke(1.dp, c.outlineVariant),
-                                                        ) {
-                                                            Box(contentAlignment = Alignment.Center) {
-                                                                Text("−", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
-                                                            }
-                                                        }
-                                                        Text(
-                                                            text = "${note.currentCount} / ${note.dailyTarget}",
-                                                            style = VelonMono.md,
-                                                            color = c.onSurface,
-                                                        )
-                                                        Surface(
-                                                            modifier = Modifier
-                                                                .minimumInteractiveComponentSize()
-                                                                .size(32.dp)
-                                                                .clip(CircleShape)
-                                                                .clickable { onNoteCounterDelta(note, 1) },
-                                                            shape = CircleShape,
-                                                            color = c.primaryContainer,
-                                                        ) {
-                                                            Box(contentAlignment = Alignment.Center) {
-                                                                Text("+", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                "yesno" -> {
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                        listOf(true to "Yes", false to "No").forEach { (value, lbl) ->
-                                                            val active = note.yesNoValue == value
-                                                            Surface(
-                                                                modifier = Modifier
-                                                                    .minimumInteractiveComponentSize()
-                                                                    .clip(CircleShape)
-                                                                    .clickable { onNoteYesNo(note, value) },
-                                                                shape = CircleShape,
-                                                                color = if (active) c.primaryContainer else c.surfaceContainerHigh,
-                                                                border = if (active) null else BorderStroke(1.dp, c.outlineVariant),
-                                                            ) {
-                                                                Text(
-                                                                    text = lbl,
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
-                                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                else -> {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.StickyNote2,
-                                                        contentDescription = "Reminder note",
-                                                        tint = c.onSurfaceVariant,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    DailyConstraintsCard(
+                        title = "Daily Notes & Constraints",
+                        dateLabel = todayDateLabel,
+                        notes = routineNotes,
+                        todayLogsByNoteId = todayNoteLogsById,
+                        onNoteCounterDelta = onNoteCounterDelta,
+                        onNoteYesNo = onNoteYesNo,
+                        onNoteTextSave = onNoteTextSave,
+                        onEditConstraints = onEditRoutine,
+                        showEmptyState = true,
+                    )
                 }
             }
         }

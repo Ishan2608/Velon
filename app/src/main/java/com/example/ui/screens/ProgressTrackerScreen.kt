@@ -5,11 +5,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,7 +65,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.ProgressEntryEntity
 import com.example.data.RoutineEntity
+import com.example.data.TrackedValueEntity
 import com.example.ui.VelonUiState
+import com.example.ui.components.TrackYourValuesCard
 import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonDatePickerDialog
@@ -78,6 +84,11 @@ fun ProgressTrackerScreen(
     onBuildWorkout: () -> Unit,
     onCreateRoutine: () -> Unit,
     onAdjustWeeklyGoal: (Int) -> Unit,
+    onAddTrackedValue: (name: String, unit: String) -> Unit,
+    onUpdateTrackedValue: (TrackedValueEntity) -> Unit,
+    onDeleteTrackedValue: (Long) -> Unit,
+    onLogTrackedValueEntry: (valueId: Long, numericValue: Double, dateIso: String, note: String) -> Unit,
+    onDeleteTrackedValueEntry: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
@@ -102,28 +113,55 @@ fun ProgressTrackerScreen(
         if (activeTimedEx == null) emptyList()
         else state.progressEntries
             .filter { it.type == "timed" && it.exerciseName == activeTimedEx }
-            .sortedBy { it.sortOrder }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+            .takeLast(8)
     }
     val repEntries = remember(state.progressEntries, activeRepEx) {
         if (activeRepEx == null) emptyList()
         else state.progressEntries
             .filter { it.type == "reps" && it.exerciseName == activeRepEx }
-            .sortedBy { it.sortOrder }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+            .takeLast(8)
     }
 
     val currentRoutine = state.currentRoutine
-    val routineSolos = state.soloActivities.filter { it.routineId == currentRoutine?.id }
+    val routineSolos = state.soloActivities.filter {
+        it.routineId == 0L || (currentRoutine != null && it.routineId == currentRoutine.id)
+    }
     val featuredSolo = routineSolos.firstOrNull()
     val routineNotes = state.notes.filter { it.routineId == currentRoutine?.id }
+    val trackableNotes = remember(routineNotes) {
+        routineNotes.filter { it.type == "counter" || it.type == "yesno" }
+    }
+    val last7DaysIso = remember { com.example.data.recentDaysIso(7) }
+    val todayIso = last7DaysIso.last()
+    val dailyLogsByNote = remember(state.noteDailyLogs, currentRoutine?.id, last7DaysIso) {
+        val dateSet = last7DaysIso.toSet()
+        state.noteDailyLogs
+            .filter { it.routineId == currentRoutine?.id && it.dateIso in dateSet }
+            .groupBy { it.noteId }
+    }
 
-    val totalNoteLogged = routineNotes.sumOf { it.adherenceLogged }
-    val totalNoteTarget = routineNotes.sumOf { it.adherenceTotal }.coerceAtLeast(1)
-    val overallAdherencePct = ((totalNoteLogged.toFloat() / totalNoteTarget.toFloat()) * 100).toInt().coerceIn(0, 100)
+    val totalNoteLogged = trackableNotes.sumOf { note ->
+        val logs = dailyLogsByNote[note.id].orEmpty()
+        if (note.type == "yesno") {
+            logs.count { it.yesNoState == 1 }
+        } else {
+            logs.sumOf { it.counterValue.coerceIn(0, note.dailyTarget.coerceAtLeast(1)) }
+        }
+    }
+    val totalNoteTarget = trackableNotes.sumOf { note ->
+        if (note.type == "yesno") 7 else note.dailyTarget.coerceAtLeast(1) * 7
+    }.coerceAtLeast(1)
+    val overallAdherencePct = if (trackableNotes.isNotEmpty()) {
+        ((totalNoteLogged.toFloat() / totalNoteTarget.toFloat()) * 100).toInt().coerceIn(0, 100)
+    } else 0
 
     val hasAnyTrackedCards = timedEntries.isNotEmpty() ||
         repEntries.isNotEmpty() ||
         featuredSolo != null ||
-        routineNotes.isNotEmpty() ||
+        trackableNotes.isNotEmpty() ||
+        state.trackedValues.isNotEmpty() ||
         state.sessionLogs.isNotEmpty()
 
     val displayWeeklyGoal = if (currentRoutine == null && state.prefs.weeklySessionsDone == 0 && state.sessionLogs.isEmpty()) {
@@ -217,14 +255,23 @@ fun ProgressTrackerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                         .padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    VelonCard(modifier = Modifier.weight(1f)) {
+                    VelonCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("progress_weekly_goal_card"),
+                    ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -259,8 +306,11 @@ fun ProgressTrackerScreen(
                                 color = c.primaryContainer,
                                 trackColor = c.surfaceContainerHigh,
                             )
+                            }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -314,27 +364,36 @@ fun ProgressTrackerScreen(
                         }
                     }
 
-                    VelonCard(modifier = Modifier.weight(1f)) {
+                    VelonCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("progress_active_time_card"),
+                    ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("ACTIVE TIME", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = "$activeMinutesDisplay",
-                                    style = VelonMono.heroMobile,
-                                    color = c.onSurface,
-                                )
-                                Text(
-                                    text = "min",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 6.dp),
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("ACTIVE TIME", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "$activeMinutesDisplay",
+                                        style = VelonMono.heroMobile,
+                                        color = c.onSurface,
+                                    )
+                                    Text(
+                                        text = "min",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
                             }
                             if (activeMinutesDisplay <= 0) {
                                 Text(
@@ -342,9 +401,11 @@ fun ProgressTrackerScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.onSurfaceVariant,
                                     maxLines = 1,
+                                    modifier = Modifier.padding(top = 8.dp),
                                 )
                             } else {
                                 Row(
+                                    modifier = Modifier.padding(top = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
@@ -364,6 +425,23 @@ fun ProgressTrackerScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // Track Your Values (custom numbers logged freely on any day)
+            item(key = "progress_track_your_values") {
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    TrackYourValuesCard(
+                        trackedValues = state.trackedValues,
+                        entries = state.trackedValueEntries,
+                        timeframe = timeframe,
+                        onShowAllTimeframe = { timeframe = "All" },
+                        onAddValue = onAddTrackedValue,
+                        onUpdateValue = onUpdateTrackedValue,
+                        onDeleteValue = onDeleteTrackedValue,
+                        onLogEntry = onLogTrackedValueEntry,
+                        onDeleteEntry = onDeleteTrackedValueEntry,
+                    )
                 }
             }
 
@@ -541,7 +619,7 @@ fun ProgressTrackerScreen(
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "TIME PROGRESSION · ISOMETRIC HOLDS",
+                                            text = "TIME PROGRESSION",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = c.secondary,
                                         )
@@ -552,8 +630,14 @@ fun ProgressTrackerScreen(
                                         )
                                     }
                                     Surface(shape = CircleShape, color = c.secondaryContainer) {
+                                        val badgeText = when {
+                                            timedEntries.size < 2 -> "LOGGED"
+                                            delta > 0 -> "+${delta}s (+$pct%)"
+                                            delta < 0 -> "${delta}s ($pct%)"
+                                            else -> "${lastVal}s"
+                                        }
                                         Text(
-                                            text = "+${delta}s (+$pct%)",
+                                            text = badgeText,
                                             style = VelonMono.md,
                                             color = c.onSecondaryContainer,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -563,7 +647,9 @@ fun ProgressTrackerScreen(
 
                                 // Selector pills
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     timedNames.forEach { exName ->
@@ -670,8 +756,14 @@ fun ProgressTrackerScreen(
                                         )
                                     }
                                     Surface(shape = CircleShape, color = c.tertiaryContainer) {
+                                        val repBadgeText = when {
+                                            repEntries.size < 2 -> "LOGGED"
+                                            repDelta > 0 -> "+$repDelta reps (+$repPct%)"
+                                            repDelta < 0 -> "$repDelta reps ($repPct%)"
+                                            else -> "$lastReps reps"
+                                        }
                                         Text(
-                                            text = "+$repDelta reps (+$repPct%)",
+                                            text = repBadgeText,
                                             style = VelonMono.md,
                                             color = c.onTertiaryContainer,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -679,7 +771,12 @@ fun ProgressTrackerScreen(
                                     }
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
                                     repNames.forEach { exName ->
                                         val active = exName == activeRepEx
                                     Surface(
@@ -747,6 +844,13 @@ fun ProgressTrackerScreen(
                                 }
                             }
 
+                            val lastSets = remember(repEntries) {
+                                repEntries.lastOrNull()?.barLabel
+                                    ?.substringBefore("×", "")
+                                    ?.trim()
+                                    ?.toIntOrNull()
+                                    ?.coerceAtLeast(1) ?: 1
+                            }
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
@@ -757,12 +861,12 @@ fun ProgressTrackerScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = "Session volume: ${lastReps * 3} reps",
+                                        text = "Session volume: ${lastReps * lastSets} reps",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = c.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = "Goal: 3×$targetReps${if (lastReps >= targetReps) " ✓" else ""}",
+                                        text = "Goal: ${lastSets}×$targetReps${if (lastReps >= targetReps) " ✓" else ""}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.secondary,
                                     )
@@ -831,8 +935,8 @@ fun ProgressTrackerScreen(
                 }
             }
 
-            // 4. Routine Notes & Constraints Adherence
-            if (routineNotes.isNotEmpty()) {
+            // 4. Daily Constraints (7-Day Adherence)
+            if (trackableNotes.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     VelonCard {
@@ -847,12 +951,12 @@ fun ProgressTrackerScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "ROUTINE NOTES & CONSTRAINTS",
+                                        text = "DAILY CONSTRAINTS",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.secondary,
                                     )
                                     Text(
-                                        text = "Weekly Adherence",
+                                        text = "7-Day Adherence",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = c.onSurface,
                                     )
@@ -864,8 +968,26 @@ fun ProgressTrackerScreen(
                                 )
                             }
 
-                            routineNotes.forEach { note ->
-                                val ratio = (note.adherenceLogged.toFloat() / note.adherenceTotal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                            trackableNotes.forEach { note ->
+                                val logsByDate = dailyLogsByNote[note.id].orEmpty().associateBy { it.dateIso }
+                                val noteLogged = if (note.type == "yesno") {
+                                    logsByDate.values.count { it.yesNoState == 1 }
+                                } else {
+                                    logsByDate.values.sumOf { it.counterValue.coerceIn(0, note.dailyTarget.coerceAtLeast(1)) }
+                                }
+                                val noteTarget = if (note.type == "yesno") 7 else note.dailyTarget.coerceAtLeast(1) * 7
+                                val ratio = (noteLogged.toFloat() / noteTarget.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                                val todayLog = logsByDate[todayIso]
+                                val todayStatus = if (note.type == "yesno") {
+                                    when (todayLog?.yesNoState ?: 0) {
+                                        1 -> "Today: Yes"
+                                        -1 -> "Today: No"
+                                        else -> "Today: Pending"
+                                    }
+                                } else {
+                                    "Today: ${todayLog?.counterValue ?: 0}/${note.dailyTarget}"
+                                }
+
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
@@ -874,28 +996,67 @@ fun ProgressTrackerScreen(
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text(
+                                                    text = note.prompt,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = c.onSurface,
+                                                )
+                                                Text(
+                                                    text = todayStatus,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = c.onSurfaceVariant,
+                                                )
+                                            }
                                             Text(
-                                                text = note.prompt,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = c.onSurface,
-                                            )
-                                            Text(
-                                                text = if (note.type == "yesno") "${note.adherenceLogged} / ${note.adherenceTotal} Yes" else "${note.adherenceLogged} / ${note.adherenceTotal}",
+                                                text = if (note.type == "yesno") "$noteLogged / 7 Yes" else "$noteLogged / $noteTarget",
                                                 style = VelonMono.md,
                                                 color = if (note.type == "yesno") c.tertiary else c.primary,
                                             )
+                                        }
+                                        // 7-day daily completion strip (oldest → today)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            last7DaysIso.forEach { dayIso ->
+                                                val log = logsByDate[dayIso]
+                                                val dotColor = if (note.type == "yesno") {
+                                                    when (log?.yesNoState ?: 0) {
+                                                        1 -> c.secondary
+                                                        -1 -> c.error
+                                                        else -> c.surfaceContainerHigh
+                                                    }
+                                                } else {
+                                                    val cnt = log?.counterValue ?: 0
+                                                    val tgt = note.dailyTarget.coerceAtLeast(1)
+                                                    when {
+                                                        cnt >= tgt -> c.secondary
+                                                        cnt > 0 -> c.primaryContainer
+                                                        else -> c.surfaceContainerHigh
+                                                    }
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(6.dp)
+                                                        .clip(CircleShape)
+                                                        .background(dotColor),
+                                                )
+                                            }
                                         }
                                         LinearProgressIndicator(
                                             progress = { ratio },
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(8.dp)
+                                                .height(6.dp)
                                                 .clip(CircleShape),
                                             color = if (note.type == "yesno") c.tertiary else c.primaryContainer,
                                             trackColor = c.surfaceContainerHigh,

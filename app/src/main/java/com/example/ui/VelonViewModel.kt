@@ -12,9 +12,13 @@ import com.example.data.PreferencesManager
 import com.example.data.ProgressEntryEntity
 import com.example.data.RoundEntity
 import com.example.data.RoutineEntity
+import com.example.data.RoutineNoteDailyLogEntity
 import com.example.data.RoutineNoteEntity
 import com.example.data.SessionLogEntity
+import com.example.data.recentDaysIso
 import com.example.data.SoloActivityEntity
+import com.example.data.TrackedValueEntity
+import com.example.data.TrackedValueEntryEntity
 import com.example.data.VelonDatabase
 import com.example.data.VelonPreferences
 import com.example.data.VelonRepository
@@ -74,9 +78,12 @@ data class VelonUiState(
     val exercises: List<ExerciseEntity> = emptyList(),
     val soloActivities: List<SoloActivityEntity> = emptyList(),
     val notes: List<RoutineNoteEntity> = emptyList(),
+    val noteDailyLogs: List<RoutineNoteDailyLogEntity> = emptyList(),
     val quotes: List<MotivationQuoteEntity> = emptyList(),
     val progressEntries: List<ProgressEntryEntity> = emptyList(),
     val sessionLogs: List<SessionLogEntity> = emptyList(),
+    val trackedValues: List<TrackedValueEntity> = emptyList(),
+    val trackedValueEntries: List<TrackedValueEntryEntity> = emptyList(),
     val prefs: VelonPreferences = VelonPreferences(),
     val selectedRoutineId: Long? = null,
     val selectedDay: String = "Mon",
@@ -85,6 +92,7 @@ data class VelonUiState(
     val activeFlow: ActiveFlowSession? = null,
     val activeSoloId: Long? = null,
     val targetAddRoundId: Long? = null,
+    val targetSoloRoutineId: Long? = null,
     val lastSessionSummary: LastSessionSummary? = null,
 ) {
     val activeRoutines: List<RoutineEntity>
@@ -126,6 +134,13 @@ private data class DataSnapshotB(
     val prefs: VelonPreferences,
 )
 
+private data class DataSnapshotC(
+    val flows: List<WorkoutFlowEntity>,
+    val dailyLogs: List<RoutineNoteDailyLogEntity>,
+    val trackedValues: List<TrackedValueEntity>,
+    val trackedEntries: List<TrackedValueEntryEntity>,
+)
+
 private data class SelectionState(
     val selectedRoutineId: Long? = null,
     val selectedDay: String = "Mon",
@@ -134,6 +149,7 @@ private data class SelectionState(
     val activeFlow: ActiveFlowSession? = null,
     val activeSoloId: Long? = null,
     val targetAddRoundId: Long? = null,
+    val targetSoloRoutineId: Long? = null,
     val lastSessionSummary: LastSessionSummary? = null,
 )
 
@@ -184,23 +200,35 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         DataSnapshotB(notes, quotes, progress, logs, prefs)
     }
 
+    private val flowsAndExtras = combine(
+        repo.flows,
+        repo.noteDailyLogs,
+        repo.trackedValues,
+        repo.trackedValueEntries,
+    ) { flows, dailyLogs, trackedValues, trackedEntries ->
+        DataSnapshotC(flows, dailyLogs, trackedValues, trackedEntries)
+    }
+
     val uiState: StateFlow<VelonUiState> = combine(
         snapshotA,
         snapshotB,
-        repo.flows,
+        flowsAndExtras,
         selection,
-    ) { a, b, flows, sel ->
+    ) { a, b, c, sel ->
         VelonUiState(
             routines = a.routines,
             workouts = a.workouts,
-            flows = flows,
+            flows = c.flows,
             rounds = a.rounds,
             exercises = a.exercises,
             soloActivities = a.solos,
             notes = b.notes,
+            noteDailyLogs = c.dailyLogs,
             quotes = b.quotes,
             progressEntries = b.progress,
             sessionLogs = b.logs,
+            trackedValues = c.trackedValues,
+            trackedValueEntries = c.trackedEntries,
             prefs = b.prefs,
             selectedRoutineId = sel.selectedRoutineId,
             selectedDay = sel.selectedDay,
@@ -209,6 +237,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
             activeFlow = sel.activeFlow,
             activeSoloId = sel.activeSoloId,
             targetAddRoundId = sel.targetAddRoundId,
+            targetSoloRoutineId = sel.targetSoloRoutineId,
             lastSessionSummary = sel.lastSessionSummary,
         )
     }.stateIn(
@@ -369,6 +398,10 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         selection.value = selection.value.copy(targetAddRoundId = roundId)
     }
 
+    fun setTargetSoloRoutine(routineId: Long?) {
+        selection.value = selection.value.copy(targetSoloRoutineId = routineId)
+    }
+
     fun createRoutineAndOpen(name: String = "New Routine", onCreated: (Long) -> Unit) {
         viewModelScope.launch {
             val id = repo.createRoutine(name)
@@ -401,12 +434,27 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val snapshot = uiState.value
             val sessionCount = snapshot.sessionLogs.count { it.routineId == routine.id && !it.isManualEntry }
-            val routineNotes = snapshot.notes.filter { it.routineId == routine.id }
-            val summaryText = if (routineNotes.isNotEmpty()) {
-                val totalLogged = routineNotes.sumOf { it.adherenceLogged }
-                val totalTarget = routineNotes.sumOf { it.adherenceTotal.coerceAtLeast(1) }.coerceAtLeast(1)
+            val trackableNotes = snapshot.notes.filter {
+                it.routineId == routine.id && (it.type == "counter" || it.type == "yesno")
+            }
+            val summaryText = if (trackableNotes.isNotEmpty()) {
+                val weekDates = recentDaysIso(7).toSet()
+                val logsByNote = snapshot.noteDailyLogs
+                    .filter { it.routineId == routine.id && it.dateIso in weekDates }
+                    .groupBy { it.noteId }
+                val totalLogged = trackableNotes.sumOf { note ->
+                    val noteLogs = logsByNote[note.id].orEmpty()
+                    if (note.type == "yesno") {
+                        noteLogs.count { it.yesNoState == 1 }
+                    } else {
+                        noteLogs.sumOf { it.counterValue.coerceIn(0, note.dailyTarget.coerceAtLeast(1)) }
+                    }
+                }
+                val totalTarget = trackableNotes.sumOf { note ->
+                    if (note.type == "yesno") 7 else note.dailyTarget.coerceAtLeast(1) * 7
+                }.coerceAtLeast(1)
                 val pct = ((totalLogged.toFloat() / totalTarget.toFloat()) * 100f).toInt().coerceIn(0, 100)
-                "$sessionCount session${if (sessionCount != 1) "s" else ""} · $pct% notes"
+                "$sessionCount session${if (sessionCount != 1) "s" else ""} · $pct% daily"
             } else {
                 "$sessionCount session${if (sessionCount != 1) "s" else ""}"
             }
@@ -581,17 +629,23 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         musicTracksJson: String = "[]",
         loopMusic: Boolean = true,
         reminderTime: String = "07:30",
+        routineId: Long = selection.value.targetSoloRoutineId ?: 0L,
     ) {
-        val routineId = uiState.value.currentRoutine?.id ?: return
+        val cleanName = name.trim().ifBlank { "Brisk Walk" }
+        val resolvedRoutineId = if (routineId != 0L && uiState.value.routines.any { it.id == routineId && !it.isCompleted }) {
+            routineId
+        } else {
+            0L
+        }
         viewModelScope.launch {
-            val count = uiState.value.soloActivities.count { it.routineId == routineId }
+            val count = uiState.value.soloActivities.count { it.routineId == resolvedRoutineId }
             repo.insertSoloActivity(
                 SoloActivityEntity(
-                    routineId = routineId,
-                    name = name.ifBlank { "Brisk Walk" },
+                    routineId = resolvedRoutineId,
+                    name = cleanName,
                     durationMin = durationMin.coerceAtLeast(1),
                     subtitle = subtitle,
-                    assignedDaysCsv = daysCsv,
+                    assignedDaysCsv = daysCsv.ifBlank { "Mon" },
                     weeklyGoal = daysCsv.split(",").filter { it.isNotBlank() }.size.coerceAtLeast(1),
                     sortOrder = count,
                     musicTracksJson = musicTracksJson,
@@ -600,7 +654,11 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             rescheduleReminders()
-            _toastMessage.value = "Added solo activity \"$name\""
+            _toastMessage.value = if (resolvedRoutineId == 0L) {
+                "Added standalone solo activity \"$cleanName\""
+            } else {
+                "Added solo activity \"$cleanName\""
+            }
         }
     }
 
@@ -608,6 +666,30 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.updateSoloActivity(solo)
             rescheduleReminders()
+        }
+    }
+
+    fun assignSoloToRoutine(solo: SoloActivityEntity, routineId: Long) {
+        viewModelScope.launch {
+            repo.updateSoloActivity(solo.copy(routineId = routineId))
+            rescheduleReminders()
+            _toastMessage.value = if (routineId == 0L) {
+                "Moved \"${solo.name}\" to Standalone"
+            } else {
+                val routineName = uiState.value.routines.firstOrNull { it.id == routineId }?.name ?: "routine"
+                "Added \"${solo.name}\" to $routineName"
+            }
+        }
+    }
+
+    fun deleteSoloActivity(soloId: Long) {
+        viewModelScope.launch {
+            repo.deleteSoloActivity(soloId)
+            if (selection.value.activeSoloId == soloId) {
+                selection.value = selection.value.copy(activeSoloId = null)
+            }
+            rescheduleReminders()
+            _toastMessage.value = "Solo activity deleted"
         }
     }
 
@@ -668,18 +750,79 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                 ),
                 countTowardGoal = countedForGoal,
             )
+            recordWorkoutExerciseProgress(workout)
             _toastMessage.value = "Marked ${workout.title} done!"
+        }
+    }
+
+    private suspend fun recordWorkoutExerciseProgress(workout: WorkoutEntity) {
+        val snapshot = uiState.value
+        val roundIds = snapshot.rounds
+            .filter { it.workoutId == workout.id }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+            .map { it.id }
+        if (roundIds.isEmpty()) return
+
+        val seenKeys = mutableSetOf<Pair<String, String>>()
+        val uniqueExercises = roundIds.flatMap { rId ->
+            snapshot.exercises
+                .filter { it.roundId == rId }
+                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        }.filter { ex ->
+            seenKeys.add(ex.name.trim().lowercase() to ex.type)
+        }
+        if (uniqueExercises.isEmpty()) return
+
+        val shortDate = VelonReminderScheduler.formatIsoShort(VelonReminderScheduler.todayIso())
+        val existingProgress = repo.getAllProgress()
+        uniqueExercises.forEach { ex ->
+            val cleanName = ex.name.trim()
+            if (cleanName.isEmpty()) return@forEach
+            val nextSortOrder = (existingProgress
+                .filter { it.exerciseName.equals(cleanName, ignoreCase = true) && it.type == ex.type }
+                .maxOfOrNull { it.sortOrder } ?: -1) + 1
+            val entry = if (ex.type == "timed") {
+                ProgressEntryEntity(
+                    exerciseName = cleanName,
+                    type = "timed",
+                    weekLabel = shortDate,
+                    value = ex.workSec.coerceAtLeast(1),
+                    targetValue = ex.workSec.coerceAtLeast(1),
+                    barLabel = "${ex.workSec}s",
+                    timeframe = "4W",
+                    sortOrder = nextSortOrder,
+                )
+            } else {
+                ProgressEntryEntity(
+                    exerciseName = cleanName,
+                    type = "reps",
+                    weekLabel = shortDate,
+                    value = ex.targetReps.coerceAtLeast(1),
+                    targetValue = ex.targetReps.coerceAtLeast(1),
+                    barLabel = "${ex.sets}×${ex.targetReps}",
+                    timeframe = "4W",
+                    sortOrder = nextSortOrder,
+                )
+            }
+            repo.insertProgress(entry)
         }
     }
 
     fun updateNoteCounter(note: RoutineNoteEntity, delta: Int) {
         viewModelScope.launch {
-            val next = (note.currentCount + delta).coerceIn(0, note.dailyTarget)
-            val adhDelta = next - note.currentCount
-            repo.updateNote(
-                note.copy(
-                    currentCount = next,
-                    adherenceLogged = (note.adherenceLogged + adhDelta).coerceIn(0, note.adherenceTotal.coerceAtLeast(1)),
+            val todayIso = VelonReminderScheduler.todayIso()
+            val existing = repo.getNoteDailyLog(note.id, todayIso)
+            val current = existing?.counterValue ?: 0
+            val next = (current + delta).coerceIn(0, note.dailyTarget.coerceAtLeast(1))
+            repo.upsertNoteDailyLog(
+                RoutineNoteDailyLogEntity(
+                    id = existing?.id ?: 0L,
+                    noteId = note.id,
+                    routineId = note.routineId,
+                    dateIso = todayIso,
+                    counterValue = next,
+                    yesNoState = existing?.yesNoState ?: 0,
+                    noteText = existing?.noteText ?: "",
                 )
             )
         }
@@ -687,13 +830,40 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateNoteYesNo(note: RoutineNoteEntity, value: Boolean) {
         viewModelScope.launch {
-            val adhDelta = if (value == note.yesNoValue) 0 else if (value) 1 else -1
-            repo.updateNote(
-                note.copy(
-                    yesNoValue = value,
-                    adherenceLogged = (note.adherenceLogged + adhDelta).coerceIn(0, note.adherenceTotal.coerceAtLeast(1)),
+            val todayIso = VelonReminderScheduler.todayIso()
+            val existing = repo.getNoteDailyLog(note.id, todayIso)
+            val desired = if (value) 1 else -1
+            val nextState = if (existing?.yesNoState == desired) 0 else desired
+            repo.upsertNoteDailyLog(
+                RoutineNoteDailyLogEntity(
+                    id = existing?.id ?: 0L,
+                    noteId = note.id,
+                    routineId = note.routineId,
+                    dateIso = todayIso,
+                    counterValue = existing?.counterValue ?: 0,
+                    yesNoState = nextState,
+                    noteText = existing?.noteText ?: "",
                 )
             )
+        }
+    }
+
+    fun updateNoteDailyText(note: RoutineNoteEntity, text: String) {
+        viewModelScope.launch {
+            val todayIso = VelonReminderScheduler.todayIso()
+            val existing = repo.getNoteDailyLog(note.id, todayIso)
+            repo.upsertNoteDailyLog(
+                RoutineNoteDailyLogEntity(
+                    id = existing?.id ?: 0L,
+                    noteId = note.id,
+                    routineId = note.routineId,
+                    dateIso = todayIso,
+                    counterValue = existing?.counterValue ?: 0,
+                    yesNoState = existing?.yesNoState ?: 0,
+                    noteText = text.trim(),
+                )
+            )
+            _toastMessage.value = "Daily note saved"
         }
     }
 
@@ -702,16 +872,17 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         if (prompt.isBlank()) return
         viewModelScope.launch {
             val count = uiState.value.notes.count { it.routineId == routineId }
+            val safeTarget = dailyTarget.coerceIn(1, 30)
             repo.insertNote(
                 RoutineNoteEntity(
                     routineId = routineId,
                     prompt = prompt.trim(),
                     type = type,
-                    dailyTarget = dailyTarget.coerceIn(1, 30),
+                    dailyTarget = safeTarget,
                     currentCount = 0,
                     yesNoValue = false,
                     adherenceLogged = 0,
-                    adherenceTotal = if (type == "counter") dailyTarget.coerceIn(1, 30) * 7 else 7,
+                    adherenceTotal = if (type == "counter") safeTarget * 7 else 7,
                     sortOrder = count,
                 )
             )
@@ -726,9 +897,10 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         val updated = note.copy(
             prompt = trimmed,
             dailyTarget = safeTarget,
-            currentCount = if (note.type == "counter") note.currentCount.coerceIn(0, safeTarget) else 0,
+            currentCount = 0,
+            yesNoValue = false,
             adherenceTotal = safeTotal,
-            adherenceLogged = note.adherenceLogged.coerceIn(0, safeTotal),
+            adherenceLogged = 0,
         )
         viewModelScope.launch {
             repo.updateNote(updated)
@@ -740,6 +912,62 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteNote(noteId)
             _toastMessage.value = "Constraint deleted"
+        }
+    }
+
+    // Custom Tracked Values (freeform dates & numbers)
+    fun addTrackedValue(name: String, unit: String) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        viewModelScope.launch {
+            val nextOrder = (uiState.value.trackedValues.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            repo.insertTrackedValue(
+                TrackedValueEntity(
+                    name = cleanName,
+                    unit = unit.trim(),
+                    sortOrder = nextOrder,
+                )
+            )
+            _toastMessage.value = "Tracking \"$cleanName\""
+        }
+    }
+
+    fun updateTrackedValue(value: TrackedValueEntity) {
+        val cleanName = value.name.trim()
+        if (cleanName.isEmpty()) return
+        viewModelScope.launch {
+            repo.updateTrackedValue(value.copy(name = cleanName, unit = value.unit.trim()))
+            _toastMessage.value = "Updated \"$cleanName\""
+        }
+    }
+
+    fun deleteTrackedValue(valueId: Long) {
+        viewModelScope.launch {
+            repo.deleteTrackedValue(valueId)
+            _toastMessage.value = "Tracked value deleted"
+        }
+    }
+
+    fun logTrackedValueEntry(valueId: Long, numericValue: Double, dateIso: String, note: String) {
+        if (!numericValue.isFinite()) return
+        val safeDate = dateIso.trim().ifBlank { VelonReminderScheduler.todayIso() }
+        viewModelScope.launch {
+            repo.insertTrackedValueEntry(
+                TrackedValueEntryEntity(
+                    valueId = valueId,
+                    dateIso = safeDate,
+                    numericValue = numericValue,
+                    note = note.trim(),
+                )
+            )
+            _toastMessage.value = "Entry logged"
+        }
+    }
+
+    fun deleteTrackedValueEntry(entryId: Long) {
+        viewModelScope.launch {
+            repo.deleteTrackedValueEntry(entryId)
+            _toastMessage.value = "Entry removed"
         }
     }
 
@@ -852,6 +1080,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                 countedForGoal = countsForGoal,
             )
             repo.recordSession(log, countTowardGoal = countsForGoal)
+            recordWorkoutExerciseProgress(workout)
 
             val flow = selection.value.activeFlow
             if (flow != null) {

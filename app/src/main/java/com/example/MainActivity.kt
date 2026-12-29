@@ -204,6 +204,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             },
                             onOpenAddSolo = {
                                 vm.setTargetAddRound(null)
+                                vm.setTargetSoloRoutine(0L)
                                 navController.navigate("add_exercise/solo")
                             },
                             onPlayWorkout = { workoutId ->
@@ -222,6 +223,9 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             },
                             onToggleSoloLogged = vm::toggleSoloLogged,
                             onMarkWorkoutDone = vm::markWorkoutDoneToday,
+                            onNoteCounterDelta = vm::updateNoteCounter,
+                            onNoteYesNo = vm::updateNoteYesNo,
+                            onNoteTextSave = vm::updateNoteDailyText,
                         )
                     }
 
@@ -260,6 +264,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             onToggleSoloLogged = vm::toggleSoloLogged,
                             onNoteCounterDelta = vm::updateNoteCounter,
                             onNoteYesNo = vm::updateNoteYesNo,
+                            onNoteTextSave = vm::updateNoteDailyText,
                         )
                     }
 
@@ -302,6 +307,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             onReorderRoutineWorkouts = vm::reorderRoutineWorkouts,
                             onAddSolo = {
                                 vm.setTargetAddRound(null)
+                                vm.setTargetSoloRoutine(state.currentRoutine?.id ?: 0L)
                                 navController.navigate("add_exercise/solo")
                             },
                             onAddNote = vm::addNote,
@@ -331,6 +337,19 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             },
                             onDeleteWorkout = vm::deleteWorkout,
                             onReorderWorkouts = vm::reorderWorkouts,
+                            onAddSolo = {
+                                vm.setTargetAddRound(null)
+                                vm.setTargetSoloRoutine(0L)
+                                navController.navigate("add_exercise/solo")
+                            },
+                            onStartSolo = { solo, playMusic, loopMusic ->
+                                vm.updateSoloActivity(solo.copy(loopMusic = loopMusic))
+                                vm.openSoloPlayer(solo.id)
+                                navController.navigate("solo_player/$playMusic/$loopMusic")
+                            },
+                            onToggleSoloLogged = vm::toggleSoloLogged,
+                            onAssignSoloToRoutine = vm::assignSoloToRoutine,
+                            onDeleteSolo = vm::deleteSoloActivity,
                         )
                     }
 
@@ -372,13 +391,15 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                         AddExerciseScreen(
                             roundTitle = targetRound?.title ?: "Round",
                             initialMode = initialMode,
+                            routines = state.activeRoutines,
+                            initialSoloRoutineId = state.targetSoloRoutineId ?: 0L,
                             onClose = { navController.popBackStack() },
                             onAddTimedOrRep = { exName, type, workSec, breakSec, sets, reps ->
                                 targetRound?.let { round ->
                                     vm.addExercise(round.id, exName, type, workSec, breakSec, sets, reps)
                                 }
                             },
-                            onAddSolo = { soloName, durationMin, daysCsv, musicTracksJson, loopMusic, reminderTime ->
+                            onAddSolo = { soloName, durationMin, daysCsv, musicTracksJson, loopMusic, reminderTime, routineId ->
                                 vm.addSoloActivity(
                                     name = soloName,
                                     durationMin = durationMin,
@@ -386,6 +407,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                     musicTracksJson = musicTracksJson,
                                     loopMusic = loopMusic,
                                     reminderTime = reminderTime,
+                                    routineId = routineId,
                                 )
                             },
                         )
@@ -523,6 +545,11 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                 }
                             },
                             onAdjustWeeklyGoal = { delta -> vm.adjustWeeklyGoalProgress(delta) },
+                            onAddTrackedValue = vm::addTrackedValue,
+                            onUpdateTrackedValue = vm::updateTrackedValue,
+                            onDeleteTrackedValue = vm::deleteTrackedValue,
+                            onLogTrackedValueEntry = vm::logTrackedValueEntry,
+                            onDeleteTrackedValueEntry = vm::deleteTrackedValueEntry,
                         )
                     }
 

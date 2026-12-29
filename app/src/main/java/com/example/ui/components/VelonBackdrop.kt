@@ -98,39 +98,39 @@ fun VelonAmbientBackdrop(modifier: Modifier = Modifier) {
     val paletteSwatches: List<Color>
     when (themeId) {
         "spring" -> {
-            topGlow = if (c.isDark) Color(0xFF47253C) else Color(0xFFFBD4E4)
-            bottomTint = if (c.isDark) Color(0xFF152620) else Color(0xFFE0F4EB)
+            topGlow = if (c.isDark) Color(0xFF3B2233) else Color(0xFFF7D5E3)
+            bottomTint = if (c.isDark) Color(0xFF1B141D) else Color(0xFFEDE0E8)
             paletteSwatches = if (c.isDark) {
-                listOf(Color(0xFFF5A9C5), Color(0xFFFFDCE8), Color(0xFFB4E2CB))
+                listOf(Color(0xFFF2A7C3), Color(0xFFFFDCE9), Color(0xFFD99CB4))
             } else {
-                listOf(Color(0xFFE87EA8), Color(0xFFF7B8D1), Color(0xFF8CD1B1))
+                listOf(Color(0xFFE07EA3), Color(0xFFF5B8D0), Color(0xFFC96F92))
             }
         }
         "summer" -> {
-            topGlow = if (c.isDark) Color(0xFF4F3412) else Color(0xFFFFE1A3)
-            bottomTint = if (c.isDark) Color(0xFF10282A) else Color(0xFFD6EEF0)
+            topGlow = if (c.isDark) Color(0xFF3D2E14) else Color(0xFFFCE4B3)
+            bottomTint = if (c.isDark) Color(0xFF1C170E) else Color(0xFFEDE5D1)
             paletteSwatches = if (c.isDark) {
-                listOf(Color(0xFFFFCF6E), Color(0xFFFFE8A6), Color(0xFF7AD6D6))
+                listOf(Color(0xFFF2CB79), Color(0xFFFFE7B0), Color(0xFFD6AE5E))
             } else {
-                listOf(Color(0xFFDF9216), Color(0xFFF2BE49), Color(0xFF2F9DA1))
+                listOf(Color(0xFFD69A28), Color(0xFFEDBE5E), Color(0xFFB8841E))
             }
         }
         "autumn" -> {
-            topGlow = if (c.isDark) Color(0xFF4D2414) else Color(0xFFF7CCB0)
-            bottomTint = if (c.isDark) Color(0xFF241418) else Color(0xFFEAD4CA)
+            topGlow = if (c.isDark) Color(0xFF3E2216) else Color(0xFFF5CFBA)
+            bottomTint = if (c.isDark) Color(0xFF1C130F) else Color(0xFFEBD9CE)
             paletteSwatches = if (c.isDark) {
-                listOf(Color(0xFFE6783A), Color(0xFFF2B657), Color(0xFFC9555E))
+                listOf(Color(0xFFE38559), Color(0xFFF2B28A), Color(0xFFC96E47))
             } else {
-                listOf(Color(0xFFC4551D), Color(0xFFD68D24), Color(0xFFA63A46))
+                listOf(Color(0xFFC45F33), Color(0xFFDB8A60), Color(0xFFA84C24))
             }
         }
         else -> { // winter
-            topGlow = if (c.isDark) Color(0xFF1E3A54) else Color(0xFFCFE4F4)
-            bottomTint = if (c.isDark) Color(0xFF0E1B2B) else Color(0xFFE8F1F8)
+            topGlow = if (c.isDark) Color(0xFF1E3245) else Color(0xFFD0E3F0)
+            bottomTint = if (c.isDark) Color(0xFF101821) else Color(0xFFE3ECF2)
             paletteSwatches = if (c.isDark) {
-                listOf(Color(0xFFEAF6FF), Color(0xFFA6D8F5), Color(0xFFC9C4F2))
+                listOf(Color(0xFFEAF6FF), Color(0xFFA6D2F0), Color(0xFFC4DDF0))
             } else {
-                listOf(Color(0xFFFFFFFF), Color(0xFF7CB8DE), Color(0xFF9EBAD1))
+                listOf(Color(0xFFFFFFFF), Color(0xFF7FAFD1), Color(0xFF9FBCD1))
             }
         }
     }
@@ -147,14 +147,14 @@ fun VelonAmbientBackdrop(modifier: Modifier = Modifier) {
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    topGlow.copy(alpha = if (c.isDark) 0.52f else 0.72f),
+                    topGlow.copy(alpha = if (c.isDark) 0.50f else 0.70f),
                     c.background,
-                    bottomTint.copy(alpha = if (c.isDark) 0.58f else 0.65f),
+                    bottomTint.copy(alpha = if (c.isDark) 0.55f else 0.62f),
                 ),
             ),
         )
 
-        // Breathing radial sun/mist/aurora orb anchored subtly in upper area
+        // Breathing radial sun/mist orb anchored subtly in upper area
         val breathe = 0.5f + 0.5f * sin(timeSec * 0.55f)
         val orbCenter = Offset(
             x = w * (if (themeId == "summer") 0.82f else 0.25f) + sin(timeSec * 0.22f) * w * 0.06f,
@@ -163,7 +163,7 @@ fun VelonAmbientBackdrop(modifier: Modifier = Modifier) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    c.primaryContainer.copy(alpha = (if (c.isDark) 0.22f else 0.28f) + breathe * 0.08f),
+                    c.primaryContainer.copy(alpha = (if (c.isDark) 0.20f else 0.25f) + breathe * 0.07f),
                     Color.Transparent,
                 ),
                 center = orbCenter,
@@ -173,7 +173,7 @@ fun VelonAmbientBackdrop(modifier: Modifier = Modifier) {
             center = orbCenter,
         )
 
-        // Secondary subtle counter-glow near bottom corner
+        // Subtle tonal counter-glow near bottom corner
         val lowerOrb = Offset(
             x = w * (if (themeId == "summer") 0.14f else 0.86f),
             y = h * 0.82f,
@@ -181,7 +181,7 @@ fun VelonAmbientBackdrop(modifier: Modifier = Modifier) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    c.secondary.copy(alpha = if (c.isDark) 0.12f else 0.18f),
+                    c.secondary.copy(alpha = if (c.isDark) 0.11f else 0.15f),
                     Color.Transparent,
                 ),
                 center = lowerOrb,

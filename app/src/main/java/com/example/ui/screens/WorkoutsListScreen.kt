@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -61,9 +63,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.Color
+import com.example.data.SoloActivityEntity
 import com.example.data.WorkoutEntity
+import com.example.data.decodeMusicTracks
 import com.example.data.isMainWorkout
 import com.example.ui.VelonUiState
+import com.example.ui.components.BuilderSoloCard
+import com.example.ui.components.SoloMusicPromptDialog
+import com.example.ui.components.SoloRoutineAssignDialog
 import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
 import com.example.ui.components.velonScreenBackgroundColor
@@ -78,16 +86,39 @@ fun WorkoutsListScreen(
     onPlayWorkout: (Long) -> Unit,
     onDeleteWorkout: (Long) -> Unit,
     onReorderWorkouts: (List<Long>) -> Unit,
+    onAddSolo: () -> Unit = {},
+    onStartSolo: (solo: SoloActivityEntity, playMusic: Boolean, loopMusic: Boolean) -> Unit = { _, _, _ -> },
+    onToggleSoloLogged: (SoloActivityEntity) -> Unit = {},
+    onAssignSoloToRoutine: (SoloActivityEntity, Long) -> Unit = { _, _ -> },
+    onDeleteSolo: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
+    var activeTab by remember { mutableStateOf("workouts") } // "workouts" | "solo"
     var workoutPendingDelete by remember { mutableStateOf<WorkoutEntity?>(null) }
+    var soloPendingDelete by remember { mutableStateOf<SoloActivityEntity?>(null) }
+    var soloPendingAssign by remember { mutableStateOf<SoloActivityEntity?>(null) }
+    var pendingSoloMusicPrompt by remember { mutableStateOf<SoloActivityEntity?>(null) }
+    var promptLoopChoice by remember { mutableStateOf(true) }
     var reorderMode by remember { mutableStateOf(false) }
 
     val sortedWorkouts = remember(state.workouts) {
         state.workouts.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+    }
+    val sortedSolos = remember(state.soloActivities) {
+        state.soloActivities.sortedWith(compareBy({ if (it.routineId == 0L) 0 else 1 }, { it.sortOrder }, { it.id }))
+    }
+
+    fun launchSolo(solo: SoloActivityEntity) {
+        val tracks = decodeMusicTracks(solo.musicTracksJson)
+        if (tracks.isNotEmpty()) {
+            promptLoopChoice = solo.loopMusic
+            pendingSoloMusicPrompt = solo
+        } else {
+            onStartSolo(solo, false, solo.loopMusic)
+        }
     }
     var localWorkouts by remember { mutableStateOf(sortedWorkouts) }
     var draggingWorkoutId by remember { mutableStateOf<Long?>(null) }
@@ -172,6 +203,236 @@ fun WorkoutsListScreen(
                 VelonBrandHeader(streakDays = state.prefs.streakDays)
             }
 
+            // Top Segmented Tab Bar: Workouts | Solo Activities
+            item(key = "builder_tabs") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = CircleShape,
+                    color = c.surfaceContainer,
+                    border = BorderStroke(1.dp, c.outlineVariant),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val tabs = listOf(
+                            Triple("workouts", "Workouts (${localWorkouts.size})", "builder_tab_workouts"),
+                            Triple("solo", "Solo Activities (${sortedSolos.size})", "builder_tab_solo"),
+                        )
+                        tabs.forEach { (key, label, tag) ->
+                            val selected = activeTab == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .background(if (selected) c.primaryContainer else Color.Transparent)
+                                    .clickable {
+                                        activeTab = key
+                                        if (key != "workouts") reorderMode = false
+                                    }
+                                    .padding(vertical = 10.dp, horizontal = 8.dp)
+                                    .testTag(tag),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (activeTab == "solo") {
+                // Solo Activities Header + Add CTA
+                item(key = "solo_title_row") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Solo Activities",
+                                style = MaterialTheme.typography.displayLarge,
+                                color = c.onSurface,
+                            )
+                            if (sortedSolos.isNotEmpty()) {
+                                val standaloneCount = sortedSolos.count { it.routineId == 0L }
+                                Text(
+                                    text = if (standaloneCount > 0) {
+                                        "${sortedSolos.size} saved · $standaloneCount standalone"
+                                    } else {
+                                        "${sortedSolos.size} saved solo activit${if (sortedSolos.size == 1) "y" else "ies"}"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        if (sortedSolos.isNotEmpty()) {
+                            Button(
+                                onClick = onAddSolo,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = c.tertiaryContainer,
+                                    contentColor = c.onTertiaryContainer,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("builder_add_solo_btn"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "Add",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (sortedSolos.isEmpty()) {
+                    item(key = "solo_empty") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 48.dp),
+                        ) {
+                            VelonCard(containerColor = c.surfaceContainerLow) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 36.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = c.surfaceContainerHigh,
+                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                        modifier = Modifier.size(64.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DirectionsWalk,
+                                                contentDescription = null,
+                                                tint = c.tertiary,
+                                                modifier = Modifier.size(28.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "No solo activities yet",
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = c.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.testTag("builder_solo_empty_title"),
+                                    )
+                                    Text(
+                                        text = "Add standalone walks, runs, or mobility sessions with optional music and reminders — no routine required.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = c.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Button(
+                                        onClick = onAddSolo,
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = c.tertiaryContainer,
+                                            contentColor = c.onTertiaryContainer,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                        modifier = Modifier
+                                            .padding(top = 6.dp)
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("builder_solo_empty_create_btn"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "Add Solo Activity",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            modifier = Modifier.padding(start = 8.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(sortedSolos, key = { _, it -> "solo_${it.id}" }) { _, solo ->
+                        val assignedRoutine = if (solo.routineId != 0L) {
+                            state.routines.firstOrNull { it.id == solo.routineId && !it.isCompleted }
+                        } else null
+                        BuilderSoloCard(
+                            solo = solo,
+                            assignedRoutine = assignedRoutine,
+                            canAssignRoutine = state.activeRoutines.isNotEmpty() || assignedRoutine != null,
+                            onPlay = { launchSolo(solo) },
+                            onToggleDoneToday = { onToggleSoloLogged(solo) },
+                            onOpenAssignDialog = { soloPendingAssign = solo },
+                            onRequestDelete = { soloPendingDelete = solo },
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+
+                    item(key = "create_solo_bottom_cta") {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(onClick = onAddSolo)
+                                .testTag("builder_create_solo_bottom_btn"),
+                            shape = RoundedCornerShape(18.dp),
+                            color = c.surfaceContainerLow,
+                            border = BorderStroke(1.dp, c.outline),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 15.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AddCircle,
+                                    contentDescription = null,
+                                    tint = c.tertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "  Add Solo Activity",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = c.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
             // Title + Reorder / +Add Buttons
             item(key = "title_row") {
                 Row(
@@ -517,7 +778,7 @@ fun WorkoutsListScreen(
                                     ) {
                                         Text(
                                             text = workout.description.ifBlank {
-                                                if (assignedRoutine != null) assignedRoutine.name else "Tap Edit to add rounds & exercises"
+                                                if (assignedRoutine != null) assignedRoutine.name else "Tap to add rounds & exercises"
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = c.onSurfaceVariant,
@@ -528,18 +789,24 @@ fun WorkoutsListScreen(
 
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
-                                            Text(
-                                                text = "Edit",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = c.primary,
+                                            Box(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
                                                     .clickable { onEditWorkout(workout.id) }
-                                                    .padding(horizontal = 6.dp, vertical = 4.dp)
                                                     .testTag("builder_edit_card_${workout.id}"),
-                                            )
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Edit,
+                                                    contentDescription = "Edit ${workout.title}",
+                                                    tint = c.primary,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
@@ -598,6 +865,7 @@ fun WorkoutsListScreen(
                     }
                 }
             }
+            } // end workouts tab else
         }
     }
 
@@ -637,6 +905,71 @@ fun WorkoutsListScreen(
                     Text("Cancel", color = c.onSurfaceVariant)
                 }
             },
+        )
+    }
+
+    soloPendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { soloPendingDelete = null },
+            containerColor = c.surfaceContainer,
+            title = {
+                Text(
+                    text = "Delete Solo Activity?",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove \"${target.name}\"? This cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteSolo(target.id)
+                        soloPendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.errorContainer,
+                        contentColor = c.onErrorContainer,
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_solo_btn"),
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { soloPendingDelete = null }) {
+                    Text("Cancel", color = c.onSurfaceVariant)
+                }
+            },
+        )
+    }
+
+    soloPendingAssign?.let { target ->
+        SoloRoutineAssignDialog(
+            solo = target,
+            routines = state.activeRoutines,
+            onSelectRoutine = { routineId -> onAssignSoloToRoutine(target, routineId) },
+            onDismiss = { soloPendingAssign = null },
+        )
+    }
+
+    pendingSoloMusicPrompt?.let { solo ->
+        SoloMusicPromptDialog(
+            solo = solo,
+            loopPlaylist = promptLoopChoice,
+            onLoopPlaylistChange = { promptLoopChoice = it },
+            onPlayWithMusic = {
+                pendingSoloMusicPrompt = null
+                onStartSolo(solo, true, promptLoopChoice)
+            },
+            onPlayTimerOnly = {
+                pendingSoloMusicPrompt = null
+                onStartSolo(solo, false, promptLoopChoice)
+            },
+            onDismiss = { pendingSoloMusicPrompt = null },
         )
     }
 }

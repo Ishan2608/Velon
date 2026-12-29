@@ -5,8 +5,20 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,6 +79,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +90,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.PlayerStep
 import com.example.data.WorkoutEntity
+import com.example.ui.components.StylizedTimerRing
+import com.example.ui.components.TimerAmbientGlow
 import com.example.ui.components.VelonCircleIconButton
 import com.example.ui.components.formatTimeMmSs
 import com.example.ui.components.velonScreenBackgroundColor
@@ -349,14 +364,19 @@ fun ActivePlayerScreen(
         }
     }
 
-    val overallProgress = ((currentStepIndex + 1).toFloat() / steps.size.toFloat()).coerceIn(0.05f, 1f)
-    val overallPercent = (overallProgress * 100).toInt()
+    val overallProgressRaw = ((currentStepIndex + 1).toFloat() / steps.size.toFloat()).coerceIn(0.05f, 1f)
+    val overallProgress by animateFloatAsState(
+        targetValue = overallProgressRaw,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "overallProgress",
+    )
+    val overallPercent = (overallProgressRaw * 100).toInt()
     val ringTargetProgress = if (phaseTotalSeconds > 0) {
         (remainingSeconds.toFloat() / phaseTotalSeconds.toFloat()).coerceIn(0f, 1f)
     } else 0f
     val ringAnimatedProgress by animateFloatAsState(
         targetValue = ringTargetProgress,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
         label = "timerRing",
     )
 
@@ -371,18 +391,28 @@ fun ActivePlayerScreen(
         isBreakPhase -> "BREAK"
         else -> "WORK"
     }
-    val phaseColor = when {
+    val rawPhaseColor = when {
         isPreparePhase -> c.secondary
         isAnyBreak -> c.tertiary
         else -> c.volt
     }
-    val phaseBadgeColor = when {
+    val phaseColor by animateColorAsState(
+        targetValue = rawPhaseColor,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "phaseColor",
+    )
+    val rawPhaseBadgeColor = when {
         isPreparePhase -> c.secondary
         isAnyBreak -> c.tertiary
         else -> c.secondary
     }
+    val phaseBadgeColor by animateColorAsState(
+        targetValue = rawPhaseBadgeColor,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "phaseBadgeColor",
+    )
     val ringSublabel = when {
-        isPreparePhase -> if (flowLabel != null) workout.title else "Get in position"
+        isPreparePhase -> if (flowLabel != null) workout.title else "Breathe & settle in"
         isRoundBreakPhase -> "Next: ${nextStep?.roundTitle ?: nextFlowWorkoutTitle ?: "Finish"}"
         isRepSetBreak -> "Next: Set $nextSetForLabel of $setsTotalForLabel"
         isBreakPhase -> nextStep?.exercise?.name ?: nextFlowWorkoutTitle ?: "Finish soon"
@@ -390,15 +420,16 @@ fun ActivePlayerScreen(
         else -> "${currentStep.exercise.breakSec}s break next"
     }
 
-    // Requirement: when Break timer is on, show "NEXT: {exercise}" below the timer
+    // Requirement: during 5s prepare timer show "Get Ready" instead of exercise name;
+    // when Break timer is on, show "NEXT: {exercise}" below the timer
     val displayHeadline = when {
-        isPreparePhase -> currentStep.exercise.name
+        isPreparePhase -> "Get Ready"
         isRepSetBreak -> "NEXT: ${currentStep.exercise.name}"
         isBreakPhase || isRoundBreakPhase -> "NEXT: ${nextStep?.exercise?.name ?: nextFlowWorkoutTitle ?: "Complete Session"}"
         else -> currentStep.exercise.name
     }
     val displaySubtitle = when {
-        isPreparePhase -> "Starting in ${remainingSeconds}s · Ex ${currentStep.exerciseIndexInRound}/${currentStep.exercisesInRound}"
+        isPreparePhase -> "Starting in ${remainingSeconds}s · Get into position"
         isRepSetBreak -> "Set $nextSetForLabel of $setsTotalForLabel · ${currentStep.exercise.targetReps} reps"
         isRoundBreakPhase -> if (nextStep != null) "Round ${nextStep.roundIndex}: ${nextStep.roundTitle}" else if (nextFlowWorkoutTitle != null) "Next workout starts automatically" else "Final break"
         isBreakPhase -> if (nextStep != null) {
@@ -411,6 +442,17 @@ fun ActivePlayerScreen(
         }
         else -> "Exercise ${currentStep.exerciseIndexInRound} of ${currentStep.exercisesInRound} in ${currentStep.roundTitle}"
     }
+
+    val pausedPulseTransition = rememberInfiniteTransition(label = "pausedBtnPulse")
+    val pausedBtnScale by pausedPulseTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pausedScale",
+    )
 
     val upNextCard: @Composable (Boolean) -> Unit = { compact ->
         Surface(
@@ -505,11 +547,21 @@ fun ActivePlayerScreen(
                 )
             }
 
+            val playBgColor by animateColorAsState(
+                targetValue = if (isPreparePhase) c.secondaryContainer else c.primaryContainer,
+                animationSpec = tween(durationMillis = 360),
+                label = "playBg",
+            )
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        val s = if (isPaused) pausedBtnScale else 1f
+                        scaleX = s
+                        scaleY = s
+                    }
                     .size(playSize)
                     .clip(CircleShape)
-                    .background(if (isPreparePhase) c.secondaryContainer else c.primaryContainer)
+                    .background(playBgColor)
                     .clickable { isPaused = !isPaused }
                     .testTag("player_pause_btn"),
                 contentAlignment = Alignment.Center,
@@ -553,6 +605,14 @@ fun ActivePlayerScreen(
             .background(velonScreenBackgroundColor()),
         contentAlignment = Alignment.TopCenter,
     ) {
+        // Subtle ambient aura synced to active phase
+        TimerAmbientGlow(
+            phaseColor = phaseColor,
+            isPaused = isPaused,
+            isPrepareOrFinal = isPreparePhase || (viewMode == "timed" && remainingSeconds in 1..3),
+            modifier = Modifier.fillMaxSize(),
+        )
+
         val isNaturalLandscape = maxWidth > maxHeight && maxWidth >= 560.dp
         val useLandscapeLayout = isNaturalLandscape || (isWideMode && maxWidth >= 560.dp)
 
@@ -719,76 +779,44 @@ fun ActivePlayerScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (viewMode == "timed") {
-                        val ringDiameter = minOf(maxWidth - 8.dp, maxHeight - 62.dp).coerceIn(136.dp, 224.dp)
+                        val ringDiameter = minOf(maxWidth - 4.dp, maxHeight - 62.dp).coerceIn(148.dp, 240.dp)
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier.size(ringDiameter),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val trackColor = c.surfaceContainerHigh
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val stroke = (ringDiameter.toPx() * 0.055f).coerceIn(8.dp.toPx(), 13.dp.toPx())
-                                    drawArc(
-                                        color = trackColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                                    )
-                                    drawArc(
-                                        color = phaseColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f * ringAnimatedProgress,
-                                        useCenter = false,
-                                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                                    )
-                                }
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = Modifier.padding(horizontal = 18.dp),
-                                ) {
-                                    Text(
-                                        text = phaseLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = phaseBadgeColor,
-                                    )
-                                    Text(
-                                        text = if (isPreparePhase) "$remainingSeconds" else formatTimeMmSs(remainingSeconds),
-                                        style = if (ringDiameter < 170.dp) {
-                                            VelonMono.heroMobile.copy(fontSize = 36.sp, lineHeight = 40.sp)
-                                        } else {
-                                            VelonMono.heroMobile
-                                        },
-                                        color = c.primary,
-                                        modifier = Modifier.testTag("player_timer_readout"),
-                                    )
-                                    Text(
-                                        text = ringSublabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
+                            StylizedTimerRing(
+                                diameter = ringDiameter,
+                                progress = ringAnimatedProgress,
+                                remainingSeconds = remainingSeconds,
+                                phaseLabel = phaseLabel,
+                                ringSublabel = ringSublabel,
+                                phaseColor = phaseColor,
+                                phaseBadgeColor = phaseBadgeColor,
+                                isPreparePhase = isPreparePhase,
+                                isPaused = isPaused,
+                            )
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Text(
-                                    text = displayHeadline,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isAnyBreak) c.tertiary else c.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("player_exercise_title"),
-                                )
+                                AnimatedContent(
+                                    targetState = displayHeadline,
+                                    transitionSpec = {
+                                        (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 4 }) togetherWith
+                                            (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 4 })
+                                    },
+                                    label = "landscapeHeadline",
+                                ) { headline ->
+                                    Text(
+                                        text = headline,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isAnyBreak) c.tertiary else c.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("player_exercise_title"),
+                                    )
+                                }
                                 Text(
                                     text = displaySubtitle,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1092,68 +1120,40 @@ fun ActivePlayerScreen(
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
-                            Box(
-                                modifier = Modifier.size(228.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val trackColor = c.surfaceContainerHigh
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val stroke = 12.dp.toPx()
-                                    drawArc(
-                                        color = trackColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                                    )
-                                    drawArc(
-                                        color = phaseColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f * ringAnimatedProgress,
-                                        useCenter = false,
-                                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                                    )
-                                }
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 24.dp),
-                                ) {
-                                    Text(
-                                        text = phaseLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = phaseBadgeColor,
-                                    )
-                                    Text(
-                                        text = if (isPreparePhase) "$remainingSeconds" else formatTimeMmSs(remainingSeconds),
-                                        style = VelonMono.heroMobile,
-                                        color = c.primary,
-                                        modifier = Modifier.testTag("player_timer_readout"),
-                                    )
-                                    Text(
-                                        text = ringSublabel,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
+                            StylizedTimerRing(
+                                diameter = 264.dp,
+                                progress = ringAnimatedProgress,
+                                remainingSeconds = remainingSeconds,
+                                phaseLabel = phaseLabel,
+                                ringSublabel = ringSublabel,
+                                phaseColor = phaseColor,
+                                phaseBadgeColor = phaseBadgeColor,
+                                isPreparePhase = isPreparePhase,
+                                isPaused = isPaused,
+                            )
 
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(
-                                    text = displayHeadline,
-                                    style = MaterialTheme.typography.displayLarge,
-                                    color = if (isAnyBreak) c.tertiary else c.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.testTag("player_exercise_title"),
-                                )
+                                AnimatedContent(
+                                    targetState = displayHeadline,
+                                    transitionSpec = {
+                                        (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 4 }) togetherWith
+                                            (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 4 })
+                                    },
+                                    label = "portraitHeadline",
+                                ) { headline ->
+                                    Text(
+                                        text = headline,
+                                        style = MaterialTheme.typography.displayLarge,
+                                        color = if (isAnyBreak) c.tertiary else c.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.testTag("player_exercise_title"),
+                                    )
+                                }
                                 Text(
                                     text = displaySubtitle,
                                     style = MaterialTheme.typography.bodyMedium,

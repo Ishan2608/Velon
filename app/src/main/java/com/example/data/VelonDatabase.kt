@@ -15,12 +15,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExerciseEntity::class,
         SoloActivityEntity::class,
         RoutineNoteEntity::class,
+        RoutineNoteDailyLogEntity::class,
         MotivationQuoteEntity::class,
         ProgressEntryEntity::class,
         SessionLogEntity::class,
         WorkoutFlowEntity::class,
+        TrackedValueEntity::class,
+        TrackedValueEntryEntity::class,
     ],
-    version = 6,
+    version = 8,
     exportSchema = false,
 )
 abstract class VelonDatabase : RoomDatabase() {
@@ -78,6 +81,58 @@ abstract class VelonDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `routine_note_daily_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `noteId` INTEGER NOT NULL,
+                        `routineId` INTEGER NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `counterValue` INTEGER NOT NULL DEFAULT 0,
+                        `yesNoState` INTEGER NOT NULL DEFAULT 0,
+                        `noteText` TEXT NOT NULL DEFAULT ''
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_routine_note_daily_logs_noteId_dateIso` ON `routine_note_daily_logs` (`noteId`, `dateIso`)"
+                )
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tracked_values` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `unit` TEXT NOT NULL DEFAULT '',
+                        `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                        `createdAtMillis` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tracked_value_entries` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `valueId` INTEGER NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `numericValue` REAL NOT NULL,
+                        `note` TEXT NOT NULL DEFAULT '',
+                        `recordedAtMillis` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_tracked_value_entries_valueId` ON `tracked_value_entries` (`valueId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): VelonDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -85,7 +140,15 @@ abstract class VelonDatabase : RoomDatabase() {
                     VelonDatabase::class.java,
                     "velon.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7,
+                        MIGRATION_7_8,
+                    )
                     .build()
                     .also { instance = it }
             }

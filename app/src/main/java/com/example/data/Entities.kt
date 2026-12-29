@@ -163,11 +163,36 @@ data class RoutineNoteEntity(
     val type: String, // "counter" | "yesno" | "text"
     val dailyTarget: Int = 3,
     val currentCount: Int = 0,
-    val yesNoValue: Boolean = true,
+    val yesNoValue: Boolean = false,
     val adherenceLogged: Int = 0,
     val adherenceTotal: Int = 7,
     val sortOrder: Int = 0,
 )
+
+@Entity(
+    tableName = "routine_note_daily_logs",
+    indices = [androidx.room.Index(value = ["noteId", "dateIso"], unique = true)],
+)
+data class RoutineNoteDailyLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val noteId: Long,
+    val routineId: Long,
+    val dateIso: String, // yyyy-MM-dd
+    val counterValue: Int = 0,
+    val yesNoState: Int = 0, // 0 = unanswered today, 1 = Yes, -1 = No
+    val noteText: String = "",
+)
+
+fun recentDaysIso(count: Int = 7): List<String> {
+    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    val cal = java.util.Calendar.getInstance()
+    return (count - 1 downTo 0).map { offset ->
+        val day = (cal.clone() as java.util.Calendar).apply {
+            add(java.util.Calendar.DAY_OF_YEAR, -offset)
+        }
+        sdf.format(day.time)
+    }
+}
 
 @Entity(tableName = "quotes")
 data class MotivationQuoteEntity(
@@ -187,6 +212,28 @@ data class ProgressEntryEntity(
     val barLabel: String = "",
     val timeframe: String = "4W", // "4W" | "3M" | "All"
     val sortOrder: Int = 0,
+)
+
+@Entity(tableName = "tracked_values")
+data class TrackedValueEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val unit: String = "",
+    val sortOrder: Int = 0,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "tracked_value_entries",
+    indices = [androidx.room.Index(value = ["valueId"])],
+)
+data class TrackedValueEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val valueId: Long,
+    val dateIso: String, // yyyy-MM-dd
+    val numericValue: Double,
+    val note: String = "",
+    val recordedAtMillis: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "session_logs")

@@ -106,6 +106,19 @@ object VelonBackupHelper {
                 })
             }
         })
+        root.put("noteDailyLogs", JSONArray().apply {
+            dao.getAllNoteDailyLogs().forEach { l ->
+                put(JSONObject().apply {
+                    put("id", l.id)
+                    put("noteId", l.noteId)
+                    put("routineId", l.routineId)
+                    put("dateIso", l.dateIso)
+                    put("counterValue", l.counterValue)
+                    put("yesNoState", l.yesNoState)
+                    put("noteText", l.noteText)
+                })
+            }
+        })
         root.put("quotes", JSONArray().apply {
             dao.getAllQuotes().forEach { q ->
                 put(JSONObject().apply {
@@ -159,6 +172,29 @@ object VelonBackupHelper {
                 })
             }
         })
+        root.put("trackedValues", JSONArray().apply {
+            dao.getAllTrackedValues().forEach { v ->
+                put(JSONObject().apply {
+                    put("id", v.id)
+                    put("name", v.name)
+                    put("unit", v.unit)
+                    put("sortOrder", v.sortOrder)
+                    put("createdAtMillis", v.createdAtMillis)
+                })
+            }
+        })
+        root.put("trackedValueEntries", JSONArray().apply {
+            dao.getAllTrackedValueEntries().forEach { e ->
+                put(JSONObject().apply {
+                    put("id", e.id)
+                    put("valueId", e.valueId)
+                    put("dateIso", e.dateIso)
+                    put("numericValue", e.numericValue)
+                    put("note", e.note)
+                    put("recordedAtMillis", e.recordedAtMillis)
+                })
+            }
+        })
         return root.toString(2)
     }
 
@@ -172,6 +208,7 @@ object VelonBackupHelper {
             dao.clearWorkouts()
             dao.clearSoloActivities()
             dao.clearNotes()
+            dao.clearNoteDailyLogs()
             dao.clearFlows()
             dao.clearRoutines()
             dao.clearQuotes()
@@ -290,6 +327,24 @@ object VelonBackupHelper {
                     )
                 }
             }
+            root.optJSONArray("noteDailyLogs")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val dateIso = o.optString("dateIso", "")
+                    if (dateIso.isBlank()) continue
+                    dao.upsertNoteDailyLog(
+                        RoutineNoteDailyLogEntity(
+                            id = o.optLong("id", 0),
+                            noteId = o.getLong("noteId"),
+                            routineId = o.getLong("routineId"),
+                            dateIso = dateIso,
+                            counterValue = o.optInt("counterValue", 0),
+                            yesNoState = o.optInt("yesNoState", 0),
+                            noteText = o.optString("noteText", ""),
+                        )
+                    )
+                }
+            }
             root.optJSONArray("quotes")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
@@ -353,6 +408,40 @@ object VelonBackupHelper {
                             workoutId = o.optLong("workoutId", 0L),
                             isManualEntry = o.optBoolean("isManualEntry", false),
                             countedForGoal = o.optBoolean("countedForGoal", true),
+                        )
+                    )
+                }
+            }
+            root.optJSONArray("trackedValues")?.let { arr ->
+                dao.clearTrackedValues()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.insertTrackedValue(
+                        TrackedValueEntity(
+                            id = o.optLong("id", 0L),
+                            name = o.getString("name"),
+                            unit = o.optString("unit", ""),
+                            sortOrder = o.optInt("sortOrder", i),
+                            createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis()),
+                        )
+                    )
+                }
+            }
+            root.optJSONArray("trackedValueEntries")?.let { arr ->
+                dao.clearTrackedValueEntries()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val dateIso = o.optString("dateIso", "")
+                    val numVal = o.optDouble("numericValue", Double.NaN)
+                    if (dateIso.isBlank() || !numVal.isFinite()) continue
+                    dao.insertTrackedValueEntry(
+                        TrackedValueEntryEntity(
+                            id = o.optLong("id", 0L),
+                            valueId = o.getLong("valueId"),
+                            dateIso = dateIso,
+                            numericValue = numVal,
+                            note = o.optString("note", ""),
+                            recordedAtMillis = o.optLong("recordedAtMillis", System.currentTimeMillis()),
                         )
                     )
                 }

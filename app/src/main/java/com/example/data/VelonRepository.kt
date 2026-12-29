@@ -13,10 +13,13 @@ class VelonRepository(
     val exercises: Flow<List<ExerciseEntity>> = dao.observeExercises()
     val soloActivities: Flow<List<SoloActivityEntity>> = dao.observeSoloActivities()
     val notes: Flow<List<RoutineNoteEntity>> = dao.observeNotes()
+    val noteDailyLogs: Flow<List<RoutineNoteDailyLogEntity>> = dao.observeNoteDailyLogs()
     val quotes: Flow<List<MotivationQuoteEntity>> = dao.observeQuotes()
     val progressEntries: Flow<List<ProgressEntryEntity>> = dao.observeProgress()
     val sessionLogs: Flow<List<SessionLogEntity>> = dao.observeSessionLogs()
     val flows: Flow<List<WorkoutFlowEntity>> = dao.observeFlows()
+    val trackedValues: Flow<List<TrackedValueEntity>> = dao.observeTrackedValues()
+    val trackedValueEntries: Flow<List<TrackedValueEntryEntity>> = dao.observeTrackedValueEntries()
     val preferences: Flow<VelonPreferences> = prefs.preferences
 
     suspend fun seedIfEmpty() {
@@ -25,6 +28,41 @@ class VelonRepository(
                 seedDefaultData()
             }
             prefs.setInitialized(true)
+            prefs.setProgressSeedCleanupDone(true)
+        } else if (!prefs.isProgressSeedCleanupDone()) {
+            cleanupLegacySeededProgressEntries()
+            prefs.setProgressSeedCleanupDone(true)
+        }
+    }
+
+    private suspend fun cleanupLegacySeededProgressEntries() {
+        // Exact signatures of the old hardcoded example progress rows seeded in earlier builds.
+        val legacyRows = setOf(
+            Triple("Forearm Plank", "Wk 1 (45s)", 45 to 60),
+            Triple("Forearm Plank", "Wk 2 (50s)", 50 to 60),
+            Triple("Forearm Plank", "Wk 3 (55s)", 55 to 60),
+            Triple("Forearm Plank", "Now (60s)", 60 to 60),
+            Triple("Wall Sit", "Wk 1 (40s)", 40 to 60),
+            Triple("Wall Sit", "Wk 2 (48s)", 48 to 60),
+            Triple("Wall Sit", "Wk 3 (54s)", 54 to 60),
+            Triple("Wall Sit", "Now (60s)", 60 to 60),
+            Triple("Jumping Jacks", "Wk 1 (30s)", 30 to 60),
+            Triple("Jumping Jacks", "Wk 2 (35s)", 35 to 60),
+            Triple("Jumping Jacks", "Wk 3 (40s)", 40 to 60),
+            Triple("Jumping Jacks", "Now (45s)", 45 to 60),
+            Triple("Push-ups", "Wk 1", 10 to 15),
+            Triple("Push-ups", "Wk 2", 12 to 15),
+            Triple("Push-ups", "Wk 3", 14 to 15),
+            Triple("Push-ups", "Now", 15 to 15),
+            Triple("Bulgarian Split Squat", "Wk 1", 8 to 12),
+            Triple("Bulgarian Split Squat", "Wk 2", 10 to 12),
+            Triple("Bulgarian Split Squat", "Wk 3", 11 to 12),
+            Triple("Bulgarian Split Squat", "Now", 12 to 12),
+        )
+        dao.getAllProgress().forEach { entry ->
+            if (Triple(entry.exerciseName, entry.weekLabel, entry.value to entry.targetValue) in legacyRows) {
+                dao.deleteProgress(entry.id)
+            }
         }
     }
 
@@ -34,11 +72,14 @@ class VelonRepository(
         dao.clearWorkouts()
         dao.clearSoloActivities()
         dao.clearNotes()
+        dao.clearNoteDailyLogs()
         dao.clearFlows()
         dao.clearRoutines()
         dao.clearQuotes()
         dao.clearProgress()
         dao.clearSessionLogs()
+        dao.clearTrackedValueEntries()
+        dao.clearTrackedValues()
         prefs.clearAllStats()
     }
 
@@ -48,11 +89,14 @@ class VelonRepository(
         dao.clearWorkouts()
         dao.clearSoloActivities()
         dao.clearNotes()
+        dao.clearNoteDailyLogs()
         dao.clearFlows()
         dao.clearRoutines()
         dao.clearQuotes()
         dao.clearProgress()
         dao.clearSessionLogs()
+        dao.clearTrackedValueEntries()
+        dao.clearTrackedValues()
         prefs.resetDefaults()
         seedDefaultData()
     }
@@ -250,16 +294,17 @@ class VelonRepository(
             )
         )
 
-        // Notes & Constraints
+        // Daily Notes & Constraints (values are tracked per-day in routine_note_daily_logs)
         dao.insertNote(
             RoutineNoteEntity(
                 routineId = strengthId,
                 prompt = "Walk after each meal",
                 type = "counter",
                 dailyTarget = 3,
-                currentCount = 2,
-                adherenceLogged = 18,
-                adherenceTotal = 21,
+                currentCount = 0,
+                yesNoValue = false,
+                adherenceLogged = 0,
+                adherenceTotal = 7,
                 sortOrder = 0,
             )
         )
@@ -268,8 +313,8 @@ class VelonRepository(
                 routineId = strengthId,
                 prompt = "Avoided sugar in tea today?",
                 type = "yesno",
-                yesNoValue = true,
-                adherenceLogged = 6,
+                yesNoValue = false,
+                adherenceLogged = 0,
                 adherenceTotal = 7,
                 sortOrder = 1,
             )
@@ -280,9 +325,10 @@ class VelonRepository(
                 prompt = "Drink 3L water",
                 type = "counter",
                 dailyTarget = 6,
-                currentCount = 4,
-                adherenceLogged = 34,
-                adherenceTotal = 42,
+                currentCount = 0,
+                yesNoValue = false,
+                adherenceLogged = 0,
+                adherenceTotal = 7,
                 sortOrder = 0,
             )
         )
@@ -292,34 +338,6 @@ class VelonRepository(
         dao.insertQuote(MotivationQuoteEntity(text = "Small daily reps compound into unshakeable strength.", sortOrder = 1))
         dao.insertQuote(MotivationQuoteEntity(text = "Show up on the low-energy days; that is where the real progress lives.", sortOrder = 2))
         prefs.setQuoteState("shuffle", q1)
-
-        // Timed Progress History
-        listOf(
-            ProgressEntryEntity(exerciseName = "Forearm Plank", type = "timed", weekLabel = "Wk 1 (45s)", value = 45, targetValue = 60, sortOrder = 0),
-            ProgressEntryEntity(exerciseName = "Forearm Plank", type = "timed", weekLabel = "Wk 2 (50s)", value = 50, targetValue = 60, sortOrder = 1),
-            ProgressEntryEntity(exerciseName = "Forearm Plank", type = "timed", weekLabel = "Wk 3 (55s)", value = 55, targetValue = 60, sortOrder = 2),
-            ProgressEntryEntity(exerciseName = "Forearm Plank", type = "timed", weekLabel = "Now (60s)", value = 60, targetValue = 60, sortOrder = 3),
-            ProgressEntryEntity(exerciseName = "Wall Sit", type = "timed", weekLabel = "Wk 1 (40s)", value = 40, targetValue = 60, sortOrder = 0),
-            ProgressEntryEntity(exerciseName = "Wall Sit", type = "timed", weekLabel = "Wk 2 (48s)", value = 48, targetValue = 60, sortOrder = 1),
-            ProgressEntryEntity(exerciseName = "Wall Sit", type = "timed", weekLabel = "Wk 3 (54s)", value = 54, targetValue = 60, sortOrder = 2),
-            ProgressEntryEntity(exerciseName = "Wall Sit", type = "timed", weekLabel = "Now (60s)", value = 60, targetValue = 60, sortOrder = 3),
-            ProgressEntryEntity(exerciseName = "Jumping Jacks", type = "timed", weekLabel = "Wk 1 (30s)", value = 30, targetValue = 60, sortOrder = 0),
-            ProgressEntryEntity(exerciseName = "Jumping Jacks", type = "timed", weekLabel = "Wk 2 (35s)", value = 35, targetValue = 60, sortOrder = 1),
-            ProgressEntryEntity(exerciseName = "Jumping Jacks", type = "timed", weekLabel = "Wk 3 (40s)", value = 40, targetValue = 60, sortOrder = 2),
-            ProgressEntryEntity(exerciseName = "Jumping Jacks", type = "timed", weekLabel = "Now (45s)", value = 45, targetValue = 60, sortOrder = 3),
-        ).forEach { dao.insertProgress(it) }
-
-        // Rep Progress History
-        listOf(
-            ProgressEntryEntity(exerciseName = "Push-ups", type = "reps", weekLabel = "Wk 1", value = 10, targetValue = 15, barLabel = "3×10", sortOrder = 0),
-            ProgressEntryEntity(exerciseName = "Push-ups", type = "reps", weekLabel = "Wk 2", value = 12, targetValue = 15, barLabel = "3×12", sortOrder = 1),
-            ProgressEntryEntity(exerciseName = "Push-ups", type = "reps", weekLabel = "Wk 3", value = 14, targetValue = 15, barLabel = "3×14", sortOrder = 2),
-            ProgressEntryEntity(exerciseName = "Push-ups", type = "reps", weekLabel = "Now", value = 15, targetValue = 15, barLabel = "3×15", sortOrder = 3),
-            ProgressEntryEntity(exerciseName = "Bulgarian Split Squat", type = "reps", weekLabel = "Wk 1", value = 8, targetValue = 12, barLabel = "3×8", sortOrder = 0),
-            ProgressEntryEntity(exerciseName = "Bulgarian Split Squat", type = "reps", weekLabel = "Wk 2", value = 10, targetValue = 12, barLabel = "3×10", sortOrder = 1),
-            ProgressEntryEntity(exerciseName = "Bulgarian Split Squat", type = "reps", weekLabel = "Wk 3", value = 11, targetValue = 12, barLabel = "3×11", sortOrder = 2),
-            ProgressEntryEntity(exerciseName = "Bulgarian Split Squat", type = "reps", weekLabel = "Now", value = 12, targetValue = 12, barLabel = "3×12", sortOrder = 3),
-        ).forEach { dao.insertProgress(it) }
     }
 
     // Mutations
@@ -342,7 +360,7 @@ class VelonRepository(
             dao.updateWorkout(w.copy(routineId = 0L))
         }
         dao.getAllSoloActivities().filter { it.routineId == id }.forEach { s ->
-            dao.deleteSoloActivity(s.id)
+            dao.updateSoloActivity(s.copy(routineId = 0L))
         }
         dao.getAllNotes().filter { it.routineId == id }.forEach { n ->
             dao.deleteNote(n.id)
@@ -465,9 +483,21 @@ class VelonRepository(
     suspend fun updateSoloActivity(solo: SoloActivityEntity) = dao.updateSoloActivity(solo)
     suspend fun deleteSoloActivity(id: Long) = dao.deleteSoloActivity(id)
 
+    suspend fun getAllProgress(): List<ProgressEntryEntity> = dao.getAllProgress()
+    suspend fun insertProgress(entry: ProgressEntryEntity): Long = dao.insertProgress(entry)
+
     suspend fun insertNote(note: RoutineNoteEntity): Long = dao.insertNote(note)
     suspend fun updateNote(note: RoutineNoteEntity) = dao.updateNote(note)
-    suspend fun deleteNote(id: Long) = dao.deleteNote(id)
+    suspend fun deleteNote(id: Long) {
+        dao.deleteNoteDailyLogsForNote(id)
+        dao.deleteNote(id)
+    }
+
+    suspend fun getNoteDailyLog(noteId: Long, dateIso: String): RoutineNoteDailyLogEntity? =
+        dao.getNoteDailyLog(noteId, dateIso)
+
+    suspend fun upsertNoteDailyLog(log: RoutineNoteDailyLogEntity): Long =
+        dao.upsertNoteDailyLog(log)
 
     suspend fun insertQuote(text: String): Long =
         dao.insertQuote(MotivationQuoteEntity(text = text.trim()))
@@ -497,6 +527,16 @@ class VelonRepository(
     suspend fun getAllWorkouts(): List<WorkoutEntity> = dao.getAllWorkouts()
     suspend fun getAllFlows(): List<WorkoutFlowEntity> = dao.getAllFlows()
     suspend fun getAllSoloActivities(): List<SoloActivityEntity> = dao.getAllSoloActivities()
+
+    suspend fun insertTrackedValue(value: TrackedValueEntity): Long = dao.insertTrackedValue(value)
+    suspend fun updateTrackedValue(value: TrackedValueEntity) = dao.updateTrackedValue(value)
+    suspend fun deleteTrackedValue(id: Long) {
+        dao.deleteTrackedValueEntriesForValue(id)
+        dao.deleteTrackedValue(id)
+    }
+
+    suspend fun insertTrackedValueEntry(entry: TrackedValueEntryEntity): Long = dao.insertTrackedValueEntry(entry)
+    suspend fun deleteTrackedValueEntry(id: Long) = dao.deleteTrackedValueEntry(id)
 
     suspend fun exportBackupJson(): String = VelonBackupHelper.exportJson(dao)
     suspend fun importBackupJson(json: String): Boolean = VelonBackupHelper.importJson(dao, json)

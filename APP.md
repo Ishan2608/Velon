@@ -38,7 +38,7 @@ Velon has **13 active screens** wired into Navigation Compose (`NavHost`), start
 | 2 | **Routine Details** | `routine_details` | Yes (nested under Home) | Full routine switcher, weekday schedule view, flows/workouts/solos for a chosen day, daily notes |
 | 3 | **Routine Setup** | `routine_setup` | No | Edit routine metadata, start/end dates, manage assigned workouts, build/edit Workout Flows, add solos & notes, delete routine |
 | 4 | **Motivation Quotes** | `quotes` | No | Manage quotes library, switch Shuffle vs. Pinned mode, add/edit/delete/pin quotes |
-| 5 | **Workouts Library (Builder)** | `builder` | Yes (Builder tab) | Browse, reorder, create, launch, or delete standalone and routine-assigned workouts |
+| 5 | **Workouts Library (Builder)** | `builder` | Yes (Builder tab) | Top segmented tabs for **Workouts** and **Solo Activities** (standalone & routine-assigned) |
 | 6 | **Workout Builder (Editor)** | `builder_edit` | No | Edit workout title, description, tag, workout loop count, rounds, exercises, and ordering |
 | 7 | **Add Exercise / Solo Activity** | `add_exercise/{mode}` | No | Creation screen for Timed exercises, Rep-based exercises, or Solo activities (`mode`: `timed`, `reps`, `solo`) |
 | 8 | **Active Workout Player** | `player` | No | Interactive playback engine for single workouts and multi-workout Flows |
@@ -204,7 +204,7 @@ Velon has **13 active screens** wired into Navigation Compose (`NavHost`), start
   - **Submit Button:** Validates/normalizes inputs, saves entity, and closes the screen.
 - **User Actions & Transitions:**
   - Close / Cancel / Save → pops back to caller (`builder_edit`, `routine`, or `routine_setup`).
-  - Adding a Solo Activity attaches it to `currentRoutine.id` (no-op if no active routine exists) and reschedules reminders.
+  - **Solo Activity** supports optional assignment to **Standalone** (`routineId = 0L`) or any active routine (defaults to Standalone when opened from Home/Builder, or the active routine when opened from Routine Setup) and reschedules reminders.
 
 ### Screen 8: Active Workout Player (`player`)
 - **Purpose:** Guided, real-time execution player for a single workout or an automatic multi-workout **Workout Flow**.
@@ -501,7 +501,7 @@ Helpers: `orderedWorkoutIds()`, `assignedDaysList()`, `isScheduledOn(dayShort)`.
 - **Reset Routine Schedule:** Clears all 10 Room tables, resets DataStore stats to defaults (`streakDays=5`, `weeklySessionsDone=4`, `weeklySessionsGoal=5`, `weeklyActiveMinutes=168`, `has_initialized=true`), calls `seedDefaultData()`, resets selection state, reschedules reminders.
 
 ### 5.3 Routine, Workout & Flow Cascade Rules
-- **Delete Routine:** Unassigns all workouts belonging to that routine (`routineId = 0L`, preserving workouts in the Builder library); deletes that routine's **solo activities**, **notes**, and **workout flows**; clears `selectedRoutineId` if it matched; reschedules reminders.
+- **Delete Routine:** Unassigns all workouts and solo activities belonging to that routine (`routineId = 0L`, preserving them as standalone in the Builder library); deletes that routine's **notes** and **workout flows**; clears `selectedRoutineId` if it matched; reschedules reminders.
 - **Delete Workout:** Deletes all owned rounds and exercises; strips the workout ID from every `WorkoutFlowEntity.workoutIdsCsv`; clears `activeBuilderWorkoutId` if it matched; reschedules reminders.
 - **Unassign Workout from Routine (`routineId = 0L`):** Updates workout's `routineId` to `0L` and strips its ID from flows in the old routine; reschedules reminders.
 - **Complete Routine (Move to Treasure Vault):** Sets `isCompleted = true`, records completion date label and summary meta, reschedules reminders (archived routines are excluded from reminders).

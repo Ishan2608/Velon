@@ -120,7 +120,8 @@ object VelonReminderScheduler {
         var bestBody = ""
 
         fun considerCandidate(
-            routine: RoutineEntity,
+            startIsoRaw: String,
+            endIsoRaw: String,
             daysCsv: String,
             reminderTime: String,
             title: String,
@@ -133,8 +134,8 @@ object VelonReminderScheduler {
             val hour = tParts.getOrNull(0)?.toIntOrNull() ?: 7
             val minute = tParts.getOrNull(1)?.toIntOrNull() ?: 30
 
-            val startIso = routine.startDateIso.ifBlank { todayIso() }
-            val endIso = if (routine.endDateEnabled) routine.endDateIso else ""
+            val startIso = startIsoRaw.ifBlank { todayIso() }
+            val endIso = endIsoRaw
 
             // Search up to 366 days ahead starting from max(today, startDateIso)
             val baseCal = Calendar.getInstance().apply {
@@ -172,6 +173,7 @@ object VelonReminderScheduler {
         }
 
         activeRoutines.forEach { routine ->
+            val routineEndIso = if (routine.endDateEnabled) routine.endDateIso else ""
             val routineWorkouts = workouts.filter { it.routineId == routine.id }
             val routineWorkoutIds = routineWorkouts.map { it.id }.toSet()
             flows.filter { f ->
@@ -179,7 +181,8 @@ object VelonReminderScheduler {
             }.forEach { f ->
                 val count = f.orderedWorkoutIds().count { it in routineWorkoutIds }
                 considerCandidate(
-                    routine = routine,
+                    startIsoRaw = routine.startDateIso,
+                    endIsoRaw = routineEndIso,
                     daysCsv = f.assignedDaysCsv,
                     reminderTime = f.reminderTime,
                     title = f.name,
@@ -188,7 +191,8 @@ object VelonReminderScheduler {
             }
             routineWorkouts.forEach { w ->
                 considerCandidate(
-                    routine = routine,
+                    startIsoRaw = routine.startDateIso,
+                    endIsoRaw = routineEndIso,
                     daysCsv = w.assignedDaysCsv,
                     reminderTime = w.reminderTime,
                     title = w.title,
@@ -197,13 +201,26 @@ object VelonReminderScheduler {
             }
             solos.filter { it.routineId == routine.id }.forEach { s ->
                 considerCandidate(
-                    routine = routine,
+                    startIsoRaw = routine.startDateIso,
+                    endIsoRaw = routineEndIso,
                     daysCsv = s.assignedDaysCsv,
                     reminderTime = s.reminderTime,
                     title = s.name,
                     body = "${routine.name} · ${s.durationMin} min solo activity",
                 )
             }
+        }
+
+        // Also schedule standalone solo activities (not attached to any routine)
+        solos.filter { it.routineId == 0L }.forEach { s ->
+            considerCandidate(
+                startIsoRaw = todayIso(),
+                endIsoRaw = "",
+                daysCsv = s.assignedDaysCsv,
+                reminderTime = s.reminderTime,
+                title = s.name,
+                body = "Solo activity · ${s.durationMin} min",
+            )
         }
 
         val cancelIntent = Intent(appCtx, ReminderReceiver::class.java)

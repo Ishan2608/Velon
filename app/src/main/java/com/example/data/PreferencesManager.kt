@@ -43,6 +43,7 @@ class PreferencesManager(private val context: Context) {
         val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
         val WEEKLY_MINUTES = intPreferencesKey("weekly_minutes")
         val HAS_INITIALIZED = booleanPreferencesKey("has_initialized")
+        val PROGRESS_SEED_CLEANUP_DONE = booleanPreferencesKey("progress_seed_cleanup_v1")
     }
 
     val preferences: Flow<VelonPreferences> = context.velonDataStore.data.map { prefs ->
@@ -115,6 +116,13 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setInitialized(initialized: Boolean) {
         context.velonDataStore.edit { it[Keys.HAS_INITIALIZED] = initialized }
+    }
+
+    suspend fun isProgressSeedCleanupDone(): Boolean =
+        context.velonDataStore.data.first()[Keys.PROGRESS_SEED_CLEANUP_DONE] ?: false
+
+    suspend fun setProgressSeedCleanupDone(done: Boolean) {
+        context.velonDataStore.edit { it[Keys.PROGRESS_SEED_CLEANUP_DONE] = done }
     }
 
     suspend fun clearAllStats() {

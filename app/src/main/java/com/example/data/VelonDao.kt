@@ -132,6 +132,25 @@ interface VelonDao {
     @Query("DELETE FROM routine_notes")
     suspend fun clearNotes()
 
+    // Daily Note / Constraint Logs
+    @Query("SELECT * FROM routine_note_daily_logs ORDER BY dateIso DESC, id DESC")
+    fun observeNoteDailyLogs(): Flow<List<RoutineNoteDailyLogEntity>>
+
+    @Query("SELECT * FROM routine_note_daily_logs ORDER BY dateIso DESC, id DESC")
+    suspend fun getAllNoteDailyLogs(): List<RoutineNoteDailyLogEntity>
+
+    @Query("SELECT * FROM routine_note_daily_logs WHERE noteId = :noteId AND dateIso = :dateIso LIMIT 1")
+    suspend fun getNoteDailyLog(noteId: Long, dateIso: String): RoutineNoteDailyLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNoteDailyLog(log: RoutineNoteDailyLogEntity): Long
+
+    @Query("DELETE FROM routine_note_daily_logs WHERE noteId = :noteId")
+    suspend fun deleteNoteDailyLogsForNote(noteId: Long)
+
+    @Query("DELETE FROM routine_note_daily_logs")
+    suspend fun clearNoteDailyLogs()
+
     // Quotes
     @Query("SELECT * FROM quotes ORDER BY sortOrder ASC, id ASC")
     fun observeQuotes(): Flow<List<MotivationQuoteEntity>>
@@ -160,6 +179,9 @@ interface VelonDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProgress(entry: ProgressEntryEntity): Long
+
+    @Query("DELETE FROM progress_entries WHERE id = :id")
+    suspend fun deleteProgress(id: Long)
 
     @Query("DELETE FROM progress_entries")
     suspend fun clearProgress()
@@ -195,4 +217,42 @@ interface VelonDao {
 
     @Query("DELETE FROM workout_flows")
     suspend fun clearFlows()
+
+    // Tracked Values
+    @Query("SELECT * FROM tracked_values ORDER BY sortOrder ASC, id ASC")
+    fun observeTrackedValues(): Flow<List<TrackedValueEntity>>
+
+    @Query("SELECT * FROM tracked_values ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllTrackedValues(): List<TrackedValueEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrackedValue(value: TrackedValueEntity): Long
+
+    @Update
+    suspend fun updateTrackedValue(value: TrackedValueEntity)
+
+    @Query("DELETE FROM tracked_values WHERE id = :id")
+    suspend fun deleteTrackedValue(id: Long)
+
+    @Query("DELETE FROM tracked_values")
+    suspend fun clearTrackedValues()
+
+    // Tracked Value Entries
+    @Query("SELECT * FROM tracked_value_entries ORDER BY dateIso ASC, recordedAtMillis ASC, id ASC")
+    fun observeTrackedValueEntries(): Flow<List<TrackedValueEntryEntity>>
+
+    @Query("SELECT * FROM tracked_value_entries ORDER BY dateIso ASC, recordedAtMillis ASC, id ASC")
+    suspend fun getAllTrackedValueEntries(): List<TrackedValueEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrackedValueEntry(entry: TrackedValueEntryEntity): Long
+
+    @Query("DELETE FROM tracked_value_entries WHERE id = :id")
+    suspend fun deleteTrackedValueEntry(id: Long)
+
+    @Query("DELETE FROM tracked_value_entries WHERE valueId = :valueId")
+    suspend fun deleteTrackedValueEntriesForValue(valueId: Long)
+
+    @Query("DELETE FROM tracked_value_entries")
+    suspend fun clearTrackedValueEntries()
 }
