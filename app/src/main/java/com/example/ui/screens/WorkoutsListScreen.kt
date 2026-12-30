@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +16,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,8 +43,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +71,11 @@ import com.example.ui.components.SoloMusicPromptDialog
 import com.example.ui.components.SoloRoutineAssignDialog
 import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
+import com.example.ui.components.velonDestructiveButtonColors
+import com.example.ui.components.velonDialogContainerColor
+import com.example.ui.components.velonDialogShape
+import com.example.ui.components.velonElevation
+import com.example.ui.components.velonPrimaryButtonColors
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.theme.VelonTokens
 
@@ -92,7 +99,9 @@ fun WorkoutsListScreen(
     val c = VelonTokens.colors
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
-    var activeTab by remember { mutableStateOf("workouts") } // "workouts" | "solo"
+    val soloListState = rememberLazyListState()
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val scope = rememberCoroutineScope()
     var workoutPendingDelete by remember { mutableStateOf<WorkoutEntity?>(null) }
     var soloPendingDelete by remember { mutableStateOf<SoloActivityEntity?>(null) }
     var soloPendingAssign by remember { mutableStateOf<SoloActivityEntity?>(null) }
@@ -172,69 +181,88 @@ fun WorkoutsListScreen(
             .background(velonScreenBackgroundColor()),
         contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
-            state = listState,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(bottom = 28.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "header") {
-                VelonBrandHeader(streakDays = state.prefs.streakDays)
-            }
+            VelonBrandHeader(streakDays = state.prefs.streakDays)
 
-            // Top Segmented Tab Bar: Workouts | Solo Activities
-            item(key = "builder_tabs") {
-                Surface(
+            // Top Segmented Tab Bar: Workouts | Solo Activities (synced with swipe pager)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                shape = CircleShape,
+                color = c.surfaceContainerHigh,
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    shape = CircleShape,
-                    color = c.surfaceContainer,
-                    border = BorderStroke(1.dp, c.outlineVariant),
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val tabs = listOf(
-                            Triple("workouts", "Workouts (${localWorkouts.size})", "builder_tab_workouts"),
-                            Triple("solo", "Solo Activities (${sortedSolos.size})", "builder_tab_solo"),
-                        )
-                        tabs.forEach { (key, label, tag) ->
-                            val selected = activeTab == key
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(CircleShape)
-                                    .background(if (selected) c.primaryContainer else Color.Transparent)
-                                    .clickable { activeTab = key }
-                                    .padding(vertical = 10.dp, horizontal = 8.dp)
-                                    .testTag(tag),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                    val tabs = listOf(
+                        Triple(0, "Workouts (${localWorkouts.size})", "builder_tab_workouts"),
+                        Triple(1, "Solo (${sortedSolos.size})", "builder_tab_solo"),
+                    )
+                    tabs.forEach { (pageIdx, label, tag) ->
+                        val selected = pagerState.currentPage == pageIdx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .then(
+                                    if (selected && !c.isDark) {
+                                        Modifier.velonElevation(
+                                            VelonTokens.radii.pillShape,
+                                            elevation = VelonTokens.components.segmented.activeElevation,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
                                 )
-                            }
+                                .clip(CircleShape)
+                                .background(if (selected) c.surfaceContainer else Color.Transparent)
+                                .clickable {
+                                    scope.launch { pagerState.animateScrollToPage(pageIdx) }
+                                }
+                                .padding(vertical = 10.dp, horizontal = 8.dp)
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = if (selected) c.primary else c.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
 
-            if (activeTab == "solo") {
-                // Solo Activities Header + Add CTA
-                item(key = "solo_title_row") {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = draggingWorkoutId == null,
+            ) { page ->
+                if (page == 1) {
+                    LazyColumn(
+                        state = soloListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        // Solo Activities Header + Add CTA
+                        item(key = "solo_title_row") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -266,11 +294,8 @@ fun WorkoutsListScreen(
                             Button(
                                 onClick = onAddSolo,
                                 shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = c.tertiaryContainer,
-                                    contentColor = c.onTertiaryContainer,
-                                ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                colors = velonPrimaryButtonColors(),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("builder_add_solo_btn"),
@@ -282,7 +307,7 @@ fun WorkoutsListScreen(
                                 )
                                 Text(
                                     text = "Add",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     modifier = Modifier.padding(start = 6.dp),
                                 )
                             }
@@ -308,7 +333,6 @@ fun WorkoutsListScreen(
                                     Surface(
                                         shape = CircleShape,
                                         color = c.surfaceContainerHigh,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
                                         modifier = Modifier.size(64.dp),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -336,11 +360,8 @@ fun WorkoutsListScreen(
                                     Button(
                                         onClick = onAddSolo,
                                         shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = c.tertiaryContainer,
-                                            contentColor = c.onTertiaryContainer,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                        colors = velonPrimaryButtonColors(),
+                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                                         modifier = Modifier
                                             .padding(top = 6.dp)
                                             .minimumInteractiveComponentSize()
@@ -352,8 +373,8 @@ fun WorkoutsListScreen(
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Text(
-                                            text = "Add Solo Activity",
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            text = "Add solo activity",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                             modifier = Modifier.padding(start = 8.dp),
                                         )
                                     }
@@ -384,12 +405,12 @@ fun WorkoutsListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp)
-                                .clip(RoundedCornerShape(18.dp))
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
                                 .clickable(onClick = onAddSolo)
                                 .testTag("builder_create_solo_bottom_btn"),
-                            shape = RoundedCornerShape(18.dp),
-                            color = c.surfaceContainerLow,
-                            border = BorderStroke(1.dp, c.outline),
+                            shape = CircleShape,
+                            color = c.surfaceContainerHigh,
                         ) {
                             Row(
                                 modifier = Modifier.padding(vertical = 15.dp),
@@ -410,10 +431,17 @@ fun WorkoutsListScreen(
                             }
                         }
                     }
+                    }
                 }
-            } else {
-            // Title + Add Button
-            item(key = "title_row") {
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                    // Title + Add Button
+                    item(key = "title_row") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -444,11 +472,8 @@ fun WorkoutsListScreen(
                         Button(
                             onClick = onCreateWorkout,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = c.primaryContainer,
-                                contentColor = c.onPrimaryContainer,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            colors = velonPrimaryButtonColors(),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("builder_add_workout_btn"),
@@ -459,8 +484,8 @@ fun WorkoutsListScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = "Add",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                text = "Create",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 modifier = Modifier.padding(start = 6.dp),
                             )
                         }
@@ -486,7 +511,6 @@ fun WorkoutsListScreen(
                                 Surface(
                                     shape = CircleShape,
                                     color = c.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
                                     modifier = Modifier.size(64.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -517,11 +541,8 @@ fun WorkoutsListScreen(
                                 Button(
                                     onClick = onCreateWorkout,
                                     shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = c.primaryContainer,
-                                        contentColor = c.onPrimaryContainer,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                    colors = velonPrimaryButtonColors(),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                                     modifier = Modifier
                                         .padding(top = 6.dp)
                                         .minimumInteractiveComponentSize()
@@ -533,8 +554,8 @@ fun WorkoutsListScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
-                                        text = "Add Workout",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        text = "Create workout",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                         modifier = Modifier.padding(start = 8.dp),
                                     )
                                 }
@@ -596,14 +617,7 @@ fun WorkoutsListScreen(
                                         },
                                     )
                                 }
-                                .then(
-                                    if (isDragging) {
-                                        Modifier.border(1.5.dp, c.primary, RoundedCornerShape(20.dp))
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(VelonTokens.radii.cardShape)
                                 .clickable { onEditWorkout(workout.id) }
                                 .testTag("builder_workout_card_${workout.id}"),
                         ) {
@@ -624,14 +638,13 @@ fun WorkoutsListScreen(
                                     ) {
                                         Surface(
                                             shape = CircleShape,
-                                            color = if (workout.isMainWorkout()) c.primaryContainer else c.surfaceContainerHigh,
-                                            border = if (workout.isMainWorkout()) null else BorderStroke(1.dp, c.outlineVariant),
+                                            color = if (workout.isMainWorkout()) c.surfaceContainerHigh else c.background,
                                         ) {
                                             Text(
                                                 text = workout.tag,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (workout.isMainWorkout()) c.onPrimaryContainer else c.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                                color = if (workout.isMainWorkout()) c.primary else c.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                             )
                                         }
                                         Text(
@@ -652,7 +665,7 @@ fun WorkoutsListScreen(
                                         modifier = Modifier
                                             .size(48.dp)
                                             .clip(CircleShape)
-                                            .background(if (assignedRoutine != null) c.primaryContainer else c.surfaceContainerHigh)
+                                            .background(if (assignedRoutine != null) c.primary else c.surfaceContainerHigh)
                                             .clickable { onPlayWorkout(workout.id) }
                                             .testTag("builder_play_card_${workout.id}"),
                                         contentAlignment = Alignment.Center,
@@ -660,7 +673,7 @@ fun WorkoutsListScreen(
                                         Icon(
                                             imageVector = Icons.Filled.PlayArrow,
                                             contentDescription = "Play ${workout.title}",
-                                            tint = if (assignedRoutine != null) c.onPrimaryContainer else c.onSurface,
+                                            tint = if (assignedRoutine != null) c.onPrimary else c.primary,
                                             modifier = Modifier.size(26.dp),
                                         )
                                     }
@@ -730,12 +743,12 @@ fun WorkoutsListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
                             .clickable(onClick = onCreateWorkout)
                             .testTag("builder_create_bottom_btn"),
-                        shape = RoundedCornerShape(18.dp),
-                        color = c.surfaceContainerLow,
-                        border = BorderStroke(1.dp, c.outline),
+                        shape = CircleShape,
+                        color = c.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier.padding(vertical = 15.dp),
@@ -755,16 +768,19 @@ fun WorkoutsListScreen(
                             )
                         }
                     }
+                    }
+                }
+                    }
                 }
             }
-            } // end workouts tab else
         }
     }
 
     workoutPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { workoutPendingDelete = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
                     text = "Delete Workout?",
@@ -785,10 +801,8 @@ fun WorkoutsListScreen(
                         onDeleteWorkout(target.id)
                         workoutPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_workout_btn"),
                 ) { Text("Delete") }
             },
@@ -803,7 +817,8 @@ fun WorkoutsListScreen(
     soloPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { soloPendingDelete = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
                     text = "Delete Solo Activity?",
@@ -824,10 +839,8 @@ fun WorkoutsListScreen(
                         onDeleteSolo(target.id)
                         soloPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_solo_btn"),
                 ) { Text("Delete") }
             },

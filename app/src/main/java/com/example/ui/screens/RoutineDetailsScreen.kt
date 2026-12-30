@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,10 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +64,9 @@ import com.example.ui.components.FlowSequenceStrip
 import com.example.ui.components.MotivationQuoteCard
 import com.example.ui.components.SoloMusicPromptDialog
 import com.example.ui.components.VelonCard
+import com.example.ui.components.VelonCircleIconButton
+import com.example.ui.components.velonElevation
+import com.example.ui.components.velonHeroSurface
 import com.example.ui.components.formatTime12Hour
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonTopInset
@@ -170,58 +167,39 @@ fun RoutineDetailsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
             contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Top bar: ← Home | Routine Details | Edit
+            // Top bar: ← | Routine Details | Edit icon
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .velonTopInset()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(CircleShape)
-                            .clickable(onClick = onBack)
-                            .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
-                            .testTag("routine_details_back"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to Home",
-                            tint = c.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "Home",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = c.onSurface,
-                        )
-                    }
-
-                    Text(
-                        text = "Routine Details",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = c.onSurface,
+                    VelonCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back to Home",
+                        onClick = onBack,
+                        testTag = "routine_details_back",
                     )
 
                     Text(
-                        text = "Edit",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = c.primary,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clickable(onClick = onEditRoutine)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .testTag("routine_details_edit_btn"),
+                        text = "Routine details",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.onSurface,
+                    )
+
+                    VelonCircleIconButton(
+                        icon = Icons.Filled.Edit,
+                        contentDescription = "Edit routine",
+                        onClick = onEditRoutine,
+                        tint = c.primary,
+                        testTag = "routine_details_edit_btn",
                     )
                 }
             }
@@ -275,13 +253,12 @@ fun RoutineDetailsScreen(
                                     .clickable { onSelectRoutine(routine.id) }
                                     .testTag("routine_pill_${routine.id}"),
                                 shape = CircleShape,
-                                color = if (isSelected) c.secondaryContainer else c.surfaceContainer,
-                                border = if (isSelected) null else BorderStroke(1.dp, c.outlineVariant),
+                                color = if (isSelected) c.primary else c.surfaceContainerHigh,
                             ) {
                                 Text(
                                     text = routine.name,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isSelected) c.onSecondaryContainer else c.onSurfaceVariant,
+                                    color = if (isSelected) c.onPrimary else c.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                 )
                             }
@@ -294,22 +271,21 @@ fun RoutineDetailsScreen(
                                 .clickable(onClick = onCreateRoutineFlow)
                                 .testTag("new_routine_chip"),
                             shape = CircleShape,
-                            color = c.surfaceContainerLow,
-                            border = BorderStroke(1.dp, c.outline),
+                            color = c.surfaceContainer,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Add,
-                                    contentDescription = "New Routine",
+                                    contentDescription = "New routine",
                                     tint = c.primary,
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Text(
-                                    text = "New Routine",
+                                    text = "New routine",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.primary,
                                 )
@@ -317,35 +293,35 @@ fun RoutineDetailsScreen(
                         }
                     }
 
-                    // Mon-Sun Day Tabs
+                    // Mon-Sun Weekday Circles
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         DETAIL_WEEK_DAYS.forEach { day ->
                             val selected = state.selectedDay == day
-                            Surface(
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .size(44.dp)
+                                    .velonElevation(
+                                        VelonTokens.radii.pillShape,
+                                        elevation = if (selected) 8.dp else 4.dp,
+                                    )
+                                    .clip(CircleShape)
+                                    .background(if (selected) c.primary else c.surfaceContainer)
                                     .clickable { onSelectDay(day) }
                                     .testTag("day_tab_$day"),
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) c.primaryContainer else c.surfaceContainer,
-                                border = if (selected) null else BorderStroke(1.dp, c.outlineVariant),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = day,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
-                                }
+                                Text(
+                                    text = day.take(1),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) c.onPrimary else c.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
@@ -434,28 +410,15 @@ fun RoutineDetailsScreen(
                         val breakSec = flow.breakBetweenWorkoutsSec.coerceIn(0, 600)
                         val totalBreakMin = if (flowWorkouts.size >= 2) (breakSec * (flowWorkouts.size - 1)) / 60 else 0
                         val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
-                        val dashColor = c.primary.copy(alpha = 0.45f)
-
-                        Surface(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .drawBehind {
-                                    drawRoundRect(
-                                        color = dashColor,
-                                        cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                                        style = Stroke(
-                                            width = 1.5.dp.toPx(),
-                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f),
-                                        ),
-                                    )
-                                }
+                                .velonHeroSurface()
                                 .testTag("details_flow_bundle_${flow.id}"),
-                            shape = RoundedCornerShape(18.dp),
-                            color = c.primaryContainer.copy(alpha = 0.14f),
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -474,8 +437,8 @@ fun RoutineDetailsScreen(
                                             modifier = Modifier.size(14.dp),
                                         )
                                         Text(
-                                            text = "AUTO-PLAY BUNDLE",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            text = "Auto-play flow",
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = c.primary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -483,7 +446,7 @@ fun RoutineDetailsScreen(
                                     }
                                     Surface(
                                         shape = CircleShape,
-                                        color = c.surfaceContainerHigh,
+                                        color = c.surfaceContainer.copy(alpha = if (c.isDark) 0.55f else 0.78f),
                                     ) {
                                         Text(
                                             text = if (breakSec > 0) "${flowWorkouts.size} workouts · ${breakSec}s rest" else "${flowWorkouts.size} back-to-back",
@@ -579,8 +542,8 @@ fun RoutineDetailsScreen(
 
                     if (dayFlows.isNotEmpty() && dayWorkouts.isNotEmpty()) {
                         Text(
-                            text = "INDIVIDUAL WORKOUTS",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Individual workouts",
+                            style = MaterialTheme.typography.labelMedium,
                             color = c.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                         )
@@ -591,7 +554,7 @@ fun RoutineDetailsScreen(
                         val roundCount = state.rounds.count { it.workoutId == workout.id }
                         VelonCard {
                             Column(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
@@ -601,27 +564,26 @@ fun RoutineDetailsScreen(
                                 ) {
                                     Column(
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             Text(
-                                                text = "STRUCTURED WORKOUT",
+                                                text = "Workout",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = c.secondary,
+                                                color = c.onSurfaceVariant,
                                             )
                                             Surface(
                                                 shape = CircleShape,
-                                                color = if (workout.isMainWorkout()) c.primaryContainer else c.surfaceContainerHigh,
-                                                border = if (workout.isMainWorkout()) null else BorderStroke(1.dp, c.outlineVariant),
+                                                color = c.surfaceContainerHigh,
                                             ) {
                                                 Text(
                                                     text = workout.tag,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = if (workout.isMainWorkout()) c.onPrimaryContainer else c.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    color = if (workout.isMainWorkout()) c.primary else c.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                                                 )
                                             }
                                         }
@@ -631,16 +593,17 @@ fun RoutineDetailsScreen(
                                             color = c.onSurface,
                                         )
                                         Text(
-                                            text = "$roundCount rounds · Loop x${workout.loopCount} · $estMin min",
+                                            text = "$roundCount rounds · Loop ×${workout.loopCount} · $estMin min",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = c.onSurfaceVariant,
                                         )
                                     }
                                     Box(
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .size(48.dp)
                                             .clip(CircleShape)
-                                            .background(c.primaryContainer)
+                                            .background(c.primary)
                                             .clickable { onPlayWorkout(workout.id) }
                                             .testTag("play_workout_${workout.id}"),
                                         contentAlignment = Alignment.Center,
@@ -648,8 +611,8 @@ fun RoutineDetailsScreen(
                                         Icon(
                                             imageVector = Icons.Filled.PlayArrow,
                                             contentDescription = "Play ${workout.title}",
-                                            tint = c.onPrimaryContainer,
-                                            modifier = Modifier.size(28.dp),
+                                            tint = c.onPrimary,
+                                            modifier = Modifier.size(26.dp),
                                         )
                                     }
                                 }
@@ -718,15 +681,11 @@ fun RoutineDetailsScreen(
                             }
                         }
 
-                        Surface(
+                        VelonCard(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(VelonTokens.radii.cardShape)
                                 .clickable { handleStartSolo() }
                                 .testTag("solo_card_${solo.id}"),
-                            shape = RoundedCornerShape(16.dp),
-                            color = c.surfaceContainerLow,
-                            border = BorderStroke(1.dp, c.outlineVariant),
                         ) {
                             Row(
                                 modifier = Modifier.padding(16.dp),
@@ -736,14 +695,14 @@ fun RoutineDetailsScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(c.tertiaryContainer),
+                                        .clip(CircleShape)
+                                        .background(c.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.DirectionsWalk,
                                         contentDescription = null,
-                                        tint = c.onTertiaryContainer,
+                                        tint = c.primary,
                                         modifier = Modifier.size(22.dp),
                                     )
                                 }
@@ -752,9 +711,9 @@ fun RoutineDetailsScreen(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
-                                        text = "SOLO ACTIVITY",
+                                        text = "Solo activity",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = c.tertiary,
+                                        color = c.onSurfaceVariant,
                                     )
                                     Text(
                                         text = solo.name,
@@ -768,7 +727,7 @@ fun RoutineDetailsScreen(
                                             "${solo.durationMin} min · ${solo.reminderTime} · ${solo.subtitle}"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (tracks.isNotEmpty()) c.volt else c.onSurfaceVariant,
+                                        color = if (tracks.isNotEmpty()) c.primary else c.onSurfaceVariant,
                                     )
                                 }
                                 Row(
@@ -782,12 +741,12 @@ fun RoutineDetailsScreen(
                                             .clickable { handleStartSolo() }
                                             .testTag("solo_play_btn_${solo.id}"),
                                         shape = CircleShape,
-                                        color = c.primaryContainer,
+                                        color = c.primary,
                                     ) {
                                         Text(
                                             text = "Start",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = c.onPrimaryContainer,
+                                            color = c.onPrimary,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                         )
                                     }
@@ -798,13 +757,12 @@ fun RoutineDetailsScreen(
                                             .clickable { onToggleSoloLogged(solo) }
                                             .testTag("solo_log_btn_${solo.id}"),
                                         shape = CircleShape,
-                                        color = if (solo.isCompletedToday) c.secondaryContainer else c.surfaceContainerHigh,
-                                        border = if (solo.isCompletedToday) null else BorderStroke(1.dp, c.outlineVariant),
+                                        color = if (solo.isCompletedToday) c.success.copy(alpha = if (c.isDark) 0.24f else 0.16f) else c.surfaceContainerHigh,
                                     ) {
                                         Text(
-                                            text = if (solo.isCompletedToday) "Done ✓" else "Log",
+                                            text = if (solo.isCompletedToday) "Done" else "Log",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = if (solo.isCompletedToday) c.onSecondaryContainer else c.onSurface,
+                                            color = if (solo.isCompletedToday) c.success else c.onSurface,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                         )
                                     }

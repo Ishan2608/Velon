@@ -1,39 +1,40 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EventRepeat
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,10 +53,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.RoutineNoteEntity
 import com.example.data.SoloActivityEntity
-import com.example.data.WEEKDAY_ORDER
 import com.example.data.WorkoutEntity
 import com.example.data.WorkoutFlowEntity
 import com.example.data.decodeMusicTracks
@@ -64,24 +65,26 @@ import com.example.data.isMainWorkout
 import com.example.data.isScheduledOn
 import com.example.data.isScheduledOnDay
 import com.example.data.orderedWorkoutIds
-import com.example.data.parseDaysList
-import com.example.data.RoutineNoteEntity
 import com.example.reminders.VelonReminderScheduler
 import com.example.ui.VelonUiState
 import com.example.ui.components.DailyConstraintsCard
 import com.example.ui.components.MotivationQuoteCard
 import com.example.ui.components.SoloMusicPromptDialog
 import com.example.ui.components.UpNextHeroCard
-import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
+import com.example.ui.components.VelonCircleIconButton
+import com.example.ui.components.velonElevation
 import com.example.ui.components.formatTime12Hour
+import com.example.ui.components.velonPrimaryButtonColors
 import com.example.ui.components.velonScreenBackgroundColor
-import com.example.ui.theme.VelonMono
+import com.example.ui.components.velonTopInset
 import com.example.ui.theme.VelonTokens
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private enum class TimelineItemState { DONE, NEXT, UPCOMING }
 
 @Composable
 fun HomeScreen(
@@ -105,7 +108,14 @@ fun HomeScreen(
 ) {
     val c = VelonTokens.colors
     val todayLabel = remember {
-        SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
+        SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
+    }
+    val greeting = remember {
+        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            else -> "Good evening"
+        }
     }
     val todayShort = remember {
         SimpleDateFormat("EEE", Locale.ENGLISH).format(Date()).take(3)
@@ -199,15 +209,12 @@ fun HomeScreen(
     }
 
     val nextFlow = todayFlows.firstOrNull { !isFlowDoneToday(it) }
-
     val remainingTodayWorkouts = todayWorkouts.filter { !isWorkoutDoneToday(it) }
     val remainingTodaySolos = todaySolos.filter { !isSoloDoneToday(it) }
     val todayTotalCount = todayWorkouts.size + todaySolos.size
     val todayDoneCount = (todayWorkouts.size - remainingTodayWorkouts.size) + (todaySolos.size - remainingTodaySolos.size)
-    val todayRemainingCount = (todayTotalCount - todayDoneCount).coerceAtLeast(0)
-    val todayProgress = if (todayTotalCount > 0) (todayDoneCount.toFloat() / todayTotalCount.toFloat()).coerceIn(0f, 1f) else 0f
 
-    val nextWorkout = remainingTodayWorkouts.firstOrNull()
+    val nextWorkout = if (nextFlow == null) remainingTodayWorkouts.firstOrNull() else null
     val nextSolo = if (nextFlow == null && nextWorkout == null) remainingTodaySolos.firstOrNull() else null
 
     val upcomingNextDaySession = remember(routineWorkouts, routineSolos, routineFlows, workoutsById, todayShort, activeRoutine?.startDateIso, todayIso) {
@@ -275,48 +282,80 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
-            contentPadding = PaddingValues(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
+            contentPadding = PaddingValues(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            // Header + Title + Daily Motivation Card
+            // Calm Header: Date with streak, greeting by time of day, round gear button
             item(key = "home_header_and_quote") {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    VelonBrandHeader(
-                        streakDays = state.prefs.streakDays,
-                        onOpenSettings = onOpenSettings,
-                    )
-                    Column(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .velonTopInset()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = todayLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.onSurfaceVariant,
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = c.surfaceContainerHigh,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.LocalFireDepartment,
+                                            contentDescription = "Current streak",
+                                            tint = c.primary,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            text = "${state.prefs.streakDays}d",
+                                            style = VelonTokens.mono.sm.copy(fontSize = 11.sp),
+                                            color = c.primary,
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = "Home",
+                                text = greeting,
                                 style = MaterialTheme.typography.displayLarge,
                                 color = c.onSurface,
                             )
-                            Text(
-                                text = todayLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = c.onSurfaceVariant,
-                            )
                         }
-
-                        MotivationQuoteCard(
-                            quoteText = activeQuote?.text,
-                            onOpenQuotes = onOpenQuotes,
+                        VelonCircleIconButton(
+                            icon = Icons.Outlined.Settings,
+                            contentDescription = "Open Settings",
+                            onClick = onOpenSettings,
+                            testTag = "home_settings_btn",
                         )
                     }
+
+                    MotivationQuoteCard(
+                        quoteText = activeQuote?.text,
+                        onOpenQuotes = onOpenQuotes,
+                    )
                 }
             }
 
-            // Up Next Section
-            item(key = "home_up_next") {
+            // Today timeline section
+            item(key = "home_today_section") {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -326,566 +365,522 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = "Up Next",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = c.onSurface,
-                            )
-                            if (activeRoutine != null) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = c.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
-                                ) {
-                                    Text(
-                                        text = activeRoutine.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.secondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
+                        val sectionTitle = when {
+                            activeRoutine == null -> "Today"
+                            todayTotalCount > 0 -> "Today, $todayDoneCount of $todayTotalCount done"
+                            else -> "Today"
                         }
-
+                        Text(
+                            text = sectionTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = c.onSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_today_progress_text"),
+                        )
                         if (activeRoutine != null) {
                             Text(
-                                text = "Full Routine",
+                                text = "Full routine",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = c.primary,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clickable { onOpenRoutineDetails(activeRoutine.id) }
-                                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                                    .padding(horizontal = 6.dp, vertical = 6.dp)
                                     .testTag("home_full_routine_link"),
-                            )
-                        } else {
-                            Text(
-                                text = "No active routine",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = c.onSurfaceVariant,
                             )
                         }
                     }
 
-                    if (activeRoutine == null) {
-                        // Start from scratch empty card (matches image_7608ed17.png)
-                        VelonCard(containerColor = c.surfaceContainerLow) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = c.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
-                                    modifier = Modifier.size(56.dp),
+                    when {
+                        activeRoutine == null -> {
+                            VelonCard {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(CircleShape)
+                                            .background(c.surfaceContainerHigh),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         Icon(
-                                            imageVector = Icons.Filled.CalendarMonth,
+                                            imageVector = Icons.Outlined.CalendarMonth,
                                             contentDescription = null,
                                             tint = c.primary,
                                             modifier = Modifier.size(26.dp),
                                         )
                                     }
-                                }
-                                Text(
-                                    text = "Start from scratch",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = c.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.testTag("home_no_routine_title"),
-                                )
-                                Text(
-                                    text = "Create a routine or build your first workout to see your next scheduled session here.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                ) {
-                                    Button(
-                                        onClick = onCreateRoutineFlow,
-                                        shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = c.primaryContainer,
-                                            contentColor = c.onPrimaryContainer,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("home_create_routine_btn"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = "New Routine",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            modifier = Modifier.padding(start = 6.dp),
-                                        )
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = onCreateWorkoutFlow,
-                                        shape = CircleShape,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
-                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("home_add_workout_btn"),
-                                    ) {
-                                        Text(
-                                            text = "Add Workout",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = c.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else if (isFutureRoutineStart && nextSolo == null) {
-                        val nextSessionTitle = upcomingNextDaySession?.let { (_, w, s) -> w?.title ?: s?.name }
-                        val nextSessionDay = upcomingNextDaySession?.first
-                        VelonCard(containerColor = c.surfaceContainerLow) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
                                     Text(
-                                        text = "STARTS $futureStartLabel".uppercase(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.primary,
-                                    )
-                                    Text(
-                                        text = nextSessionTitle ?: activeRoutine.name,
-                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        text = "Start from scratch",
+                                        style = MaterialTheme.typography.headlineMedium,
                                         color = c.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.testTag("home_no_routine_title"),
                                     )
                                     Text(
-                                        text = buildString {
-                                            append("${activeRoutine.name} starts $futureStartLabel. ")
-                                            if (nextSessionDay != null && nextSessionTitle != null) {
-                                                append("First up: $nextSessionDay. ")
-                                            }
-                                            append("Today ($todayShort) does not count.")
-                                        },
+                                        text = "Create a routine or build your first workout to see your daily timeline here.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = c.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
                                     )
-                                }
-                                TextButton(
-                                    onClick = { onOpenRoutineDetails(activeRoutine.id) },
-                                    modifier = Modifier.testTag("home_future_routine_open_btn"),
-                                ) {
-                                    Text("View", color = c.primary)
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(top = 6.dp),
+                                    ) {
+                                        Button(
+                                            onClick = onCreateRoutineFlow,
+                                            shape = CircleShape,
+                                            colors = velonPrimaryButtonColors(),
+                                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("home_create_routine_btn"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = "New routine",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.padding(start = 6.dp),
+                                            )
+                                        }
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .heightIn(min = 48.dp)
+                                                .clip(CircleShape)
+                                                .clickable(onClick = onCreateWorkoutFlow)
+                                                .testTag("home_add_workout_btn"),
+                                            shape = CircleShape,
+                                            color = c.surfaceContainerHigh,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = "Add workout",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = c.primary,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
-                    } else if (nextFlow != null) {
-                        val flowWorkouts = nextFlow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
-                        val breakSec = nextFlow.breakBetweenWorkoutsSec.coerceIn(0, 600)
-                        val totalBreakMin = if (flowWorkouts.size >= 2) (breakSec * (flowWorkouts.size - 1)) / 60 else 0
-                        val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
-                        val doneInFlow = flowWorkouts.count { isWorkoutDoneToday(it) }
-                        val flowStats = buildList {
-                            add("${flowWorkouts.size} WORKOUTS")
-                            if (doneInFlow > 0) {
-                                add("$doneInFlow/${flowWorkouts.size} DONE")
-                            } else {
-                                add("AUTO-PLAY")
-                            }
-                        }
-                        val nextFlowReminder = flowWorkouts.firstOrNull { !isWorkoutDoneToday(it) }?.reminderTime
-                            ?: flowWorkouts.firstOrNull()?.reminderTime
-                            ?: "07:30"
-                        UpNextHeroCard(
-                            eyebrow = formatTime12Hour(nextFlowReminder),
-                            badge = "Auto-Play",
-                            title = nextFlow.name,
-                            durationMin = totalFlowMin,
-                            stats = flowStats,
-                            primaryLabel = "Play Flow",
-                            primaryTestTag = "home_play_next_flow",
-                            onPrimaryClick = { onPlayFlow(nextFlow) },
-                            accentBase = c.primaryContainer,
-                            accentContent = c.onPrimaryContainer,
-                            flowWorkouts = flowWorkouts,
-                        )
-                    } else if (nextWorkout != null) {
-                        val (estMin, _) = estimateMinutes(nextWorkout)
-                        val roundCount = state.rounds.count { it.workoutId == nextWorkout.id }
-                        val isMain = nextWorkout.isMainWorkout()
-                        UpNextHeroCard(
-                            eyebrow = formatTime12Hour(nextWorkout.reminderTime),
-                            badge = nextWorkout.tag,
-                            title = nextWorkout.title,
-                            durationMin = estMin,
-                            stats = listOf(
-                                "${roundCount.toString().padStart(2, '0')} ${if (roundCount == 1) "ROUND" else "ROUNDS"}",
-                                "LOOP ×${nextWorkout.loopCount}",
-                            ),
-                            primaryLabel = "Start Workout",
-                            primaryTestTag = "home_play_next_workout",
-                            onPrimaryClick = { onPlayWorkout(nextWorkout.id) },
-                            secondaryLabel = "Mark Done",
-                            secondaryTestTag = "home_next_workout_mark_done",
-                            onSecondaryClick = { onMarkWorkoutDone(nextWorkout) },
-                            accentBase = if (isMain) c.primaryContainer else c.secondaryContainer,
-                            accentContent = if (isMain) c.onPrimaryContainer else c.onSecondaryContainer,
-                        )
-                    } else if (nextSolo != null) {
-                        val tracks = remember(nextSolo.musicTracksJson) { decodeMusicTracks(nextSolo.musicTracksJson) }
-                        val musicLabel = if (tracks.isNotEmpty()) {
-                            "${tracks.size} ${if (tracks.size > 1) "TRACKS" else "TRACK"}${if (nextSolo.loopMusic) " · LOOP" else ""}"
-                        } else null
-                        UpNextHeroCard(
-                            eyebrow = "SOLO",
-                            badge = null,
-                            title = nextSolo.name,
-                            durationMin = nextSolo.durationMin,
-                            stats = if (nextSolo.subtitle.isNotBlank()) listOf(nextSolo.subtitle.uppercase()) else emptyList(),
-                            musicLabel = musicLabel,
-                            primaryLabel = "Start Solo",
-                            primaryTestTag = "home_play_next_solo",
-                            onPrimaryClick = { launchSolo(nextSolo) },
-                            secondaryLabel = if (nextSolo.isCompletedToday) "Done" else "Mark Done",
-                            secondaryActive = nextSolo.isCompletedToday,
-                            secondaryTestTag = "home_next_solo_log",
-                            onSecondaryClick = { onToggleSoloLogged(nextSolo) },
-                            accentBase = c.tertiaryContainer,
-                            accentContent = c.onTertiaryContainer,
-                        )
-                    } else if (todayTotalCount > 0) {
-                        // All of today's scheduled sessions are done!
-                        VelonCard {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+
+                        isFutureRoutineStart && nextSolo == null -> {
+                            val nextSessionTitle = upcomingNextDaySession?.let { (_, w, s) -> w?.title ?: s?.name }
+                            val nextSessionDay = upcomingNextDaySession?.first
+                            VelonCard {
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = "All done",
-                                        tint = c.volt,
-                                        modifier = Modifier.size(26.dp),
-                                    )
-                                    Column {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
                                         Text(
-                                            text = "All done for today!",
-                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                            text = "Starts $futureStartLabel",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = c.primary,
+                                        )
+                                        Text(
+                                            text = nextSessionTitle ?: activeRoutine.name,
+                                            style = MaterialTheme.typography.headlineMedium,
                                             color = c.onSurface,
                                         )
                                         Text(
-                                            text = "$todayDoneCount of $todayTotalCount scheduled sessions completed",
+                                            text = buildString {
+                                                append("${activeRoutine.name} starts $futureStartLabel. ")
+                                                if (nextSessionDay != null && nextSessionTitle != null) {
+                                                    append("First up: $nextSessionDay. ")
+                                                }
+                                                append("Today ($todayShort) does not count.")
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = c.onSurfaceVariant,
                                         )
                                     }
-                                }
-                                upcomingNextDaySession?.let { (label, w, s) ->
-                                    val nextTitle = w?.title ?: s?.name ?: ""
-                                    Text(
-                                        text = "Next up ($label): $nextTitle",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = c.secondary,
-                                    )
-                                }
-                            }
-                        }
-                    } else if (upcomingNextDaySession != null) {
-                        val (label, w, s) = upcomingNextDaySession
-                        VelonCard(containerColor = c.surfaceContainerLow) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Text(
-                                        text = "REST DAY · NEXT $label".uppercase(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.secondary,
-                                    )
-                                    Text(
-                                        text = w?.title ?: s?.name ?: "Upcoming session",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = c.onSurface,
-                                    )
-                                    Text(
-                                        text = "Nothing scheduled for today ($todayShort).",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.onSurfaceVariant,
-                                    )
-                                }
-                                if (w != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(c.surfaceContainerHigh)
-                                            .clickable { onPlayWorkout(w.id) },
-                                        contentAlignment = Alignment.Center,
+                                    TextButton(
+                                        onClick = { onOpenRoutineDetails(activeRoutine.id) },
+                                        modifier = Modifier.testTag("home_future_routine_open_btn"),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = "Start ${w.title} early",
-                                            tint = c.onSurface,
-                                            modifier = Modifier.size(24.dp),
-                                        )
+                                        Text("View", color = c.primary)
                                     }
                                 }
                             }
                         }
-                    } else {
-                        VelonCard(containerColor = c.surfaceContainerLow) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = "No sessions in this routine yet",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = c.onSurface,
-                                    )
-                                    Text(
-                                        text = "Open Routine Details to add workouts or solo activities.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.onSurfaceVariant,
-                                    )
-                                }
-                                TextButton(onClick = { onOpenRoutineDetails(activeRoutine.id) }) {
-                                    Text("Open", color = c.primary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
-            // Today's Progress Checklist (done vs remaining) as its own parent section
-            if (activeRoutine != null && todayTotalCount > 0) {
-                item(key = "home_today_progress") {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        VelonCard(containerColor = c.surfaceContainerLow) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
+                        todayTotalCount == 0 && upcomingNextDaySession != null -> {
+                            val (label, w, s) = upcomingNextDaySession
+                            VelonCard {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "Today's Progress",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = c.onSurface,
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Text(
-                                            text = "$todayDoneCount / $todayTotalCount done",
-                                            style = VelonMono.sm,
+                                            text = "Rest day · Next $label",
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = c.primary,
-                                            modifier = Modifier.testTag("home_today_progress_text"),
                                         )
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (todayRemainingCount == 0) c.secondaryContainer else c.surfaceContainerHigh,
+                                        Text(
+                                            text = w?.title ?: s?.name ?: "Upcoming session",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            color = c.onSurface,
+                                        )
+                                        Text(
+                                            text = "Nothing scheduled for today ($todayShort).",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (w != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(48.dp)
+                                                .clip(CircleShape)
+                                                .background(c.surfaceContainerHigh)
+                                                .clickable { onPlayWorkout(w.id) },
+                                            contentAlignment = Alignment.Center,
                                         ) {
-                                            Text(
-                                                text = if (todayRemainingCount == 0) "Done" else "$todayRemainingCount left",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (todayRemainingCount == 0) c.onSecondaryContainer else c.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            Icon(
+                                                imageVector = Icons.Rounded.PlayArrow,
+                                                contentDescription = "Start ${w.title} early",
+                                                tint = c.primary,
+                                                modifier = Modifier.size(24.dp),
                                             )
                                         }
                                     }
                                 }
+                            }
+                        }
 
-                                LinearProgressIndicator(
-                                    progress = { todayProgress },
+                        todayTotalCount == 0 -> {
+                            VelonCard {
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(7.dp)
-                                        .clip(CircleShape),
-                                    color = c.volt,
-                                    trackColor = c.surfaceContainerHigh,
-                                )
+                                        .padding(20.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = "No sessions in this routine yet",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = c.onSurface,
+                                        )
+                                        Text(
+                                            text = "Open routine details to add workouts or solo activities.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.onSurfaceVariant,
+                                        )
+                                    }
+                                    TextButton(onClick = { onOpenRoutineDetails(activeRoutine.id) }) {
+                                        Text("Open", color = c.primary)
+                                    }
+                                }
+                            }
+                        }
+
+                        else -> {
+                            // Soft vertical timeline where the next item expands into UpNextHeroCard
+                            val allDone = nextFlow == null && nextWorkout == null && nextSolo == null
+                            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                if (allDone) {
+                                    VelonCard(modifier = Modifier.padding(bottom = 12.dp)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(20.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(42.dp)
+                                                    .clip(CircleShape)
+                                                    .background(c.success.copy(alpha = if (c.isDark) 0.22f else 0.14f)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.CheckCircle,
+                                                    contentDescription = "All done",
+                                                    tint = c.success,
+                                                    modifier = Modifier.size(22.dp),
+                                                )
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = "All done for today",
+                                                    style = MaterialTheme.typography.titleLarge,
+                                                    color = c.onSurface,
+                                                )
+                                                Text(
+                                                    text = upcomingNextDaySession?.let { (label, w, s) ->
+                                                        "Next up ($label): ${w?.title ?: s?.name ?: ""}"
+                                                    } ?: "$todayDoneCount of $todayTotalCount sessions completed",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = c.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                val totalRows = (if (nextFlow != null) 1 else 0) + todayWorkouts.size + todaySolos.size
+                                var rowCursor = 0
+
+                                // If a flow is next, show it expanded right at the top of the timeline
+                                if (nextFlow != null) {
+                                    val isFirst = rowCursor == 0
+                                    val isLast = rowCursor == totalRows - 1
+                                    rowCursor++
+                                    val flowWorkouts = nextFlow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
+                                    val breakSec = nextFlow.breakBetweenWorkoutsSec.coerceIn(0, 600)
+                                    val totalBreakMin = if (flowWorkouts.size >= 2) (breakSec * (flowWorkouts.size - 1)) / 60 else 0
+                                    val totalFlowMin = flowWorkouts.sumOf { estimateMinutes(it).first } + totalBreakMin
+                                    val doneInFlow = flowWorkouts.count { isWorkoutDoneToday(it) }
+                                    val flowStats = buildList {
+                                        add("${flowWorkouts.size} workouts")
+                                        if (doneInFlow > 0) add("$doneInFlow/${flowWorkouts.size} done")
+                                        else add("Auto-play")
+                                    }
+                                    val nextFlowReminder = flowWorkouts.firstOrNull { !isWorkoutDoneToday(it) }?.reminderTime
+                                        ?: flowWorkouts.firstOrNull()?.reminderTime
+                                        ?: "07:30"
+
+                                    TimelineRow(
+                                        itemState = TimelineItemState.NEXT,
+                                        isFirst = isFirst,
+                                        isLast = isLast,
+                                    ) {
+                                        UpNextHeroCard(
+                                            eyebrow = formatTime12Hour(nextFlowReminder),
+                                            badge = "Auto-play",
+                                            title = nextFlow.name,
+                                            durationMin = totalFlowMin,
+                                            stats = flowStats,
+                                            primaryLabel = "Play flow",
+                                            primaryTestTag = "home_play_next_flow",
+                                            onPrimaryClick = { onPlayFlow(nextFlow) },
+                                            flowWorkouts = flowWorkouts,
+                                        )
+                                    }
+                                }
 
                                 todayWorkouts.forEach { w ->
                                     val done = isWorkoutDoneToday(w)
-                                    val isNext = !done && nextWorkout?.id == w.id
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isNext) c.surfaceContainer else Color.Transparent)
-                                            .clickable { onPlayWorkout(w.id) }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                                            .testTag("home_today_workout_${w.id}"),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    val isNext = nextFlow == null && !done && nextWorkout?.id == w.id
+                                    val itemState = when {
+                                        done -> TimelineItemState.DONE
+                                        isNext -> TimelineItemState.NEXT
+                                        else -> TimelineItemState.UPCOMING
+                                    }
+                                    val isFirst = rowCursor == 0
+                                    val isLast = rowCursor == totalRows - 1
+                                    rowCursor++
+
+                                    TimelineRow(
+                                        itemState = itemState,
+                                        isFirst = isFirst,
+                                        isLast = isLast,
                                     ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                                                contentDescription = if (done) "Completed" else "Remaining",
-                                                tint = when {
-                                                    done -> c.volt
-                                                    isNext -> c.primary
-                                                    else -> c.onSurfaceVariant
-                                                },
-                                                modifier = Modifier.size(20.dp),
+                                        if (isNext) {
+                                            val (estMin, _) = estimateMinutes(w)
+                                            val roundCount = state.rounds.count { it.workoutId == w.id }
+                                            UpNextHeroCard(
+                                                eyebrow = formatTime12Hour(w.reminderTime),
+                                                badge = w.tag,
+                                                title = w.title,
+                                                durationMin = estMin,
+                                                stats = listOf(
+                                                    "$roundCount ${if (roundCount == 1) "round" else "rounds"}",
+                                                    "Loop ×${w.loopCount}",
+                                                ),
+                                                primaryLabel = "Start",
+                                                primaryTestTag = "home_play_next_workout",
+                                                onPrimaryClick = { onPlayWorkout(w.id) },
+                                                secondaryLabel = "Mark done",
+                                                secondaryTestTag = "home_next_workout_mark_done",
+                                                onSecondaryClick = { onMarkWorkoutDone(w) },
                                             )
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = w.title,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Medium,
-                                                    ),
-                                                    color = if (done) c.onSurfaceVariant else c.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
+                                        } else {
+                                            val (estMin, _) = estimateMinutes(w)
+                                            Surface(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(VelonTokens.radii.innerShape)
+                                                    .clickable { onPlayWorkout(w.id) }
+                                                    .testTag("home_today_workout_${w.id}"),
+                                                shape = VelonTokens.radii.innerShape,
+                                                color = c.surfaceContainer,
+                                            ) {
                                                 Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 ) {
-                                                    Text(
-                                                        text = w.tag,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (w.isMainWorkout()) c.volt else c.onSurfaceVariant,
-                                                    )
-                                                    if (isNext) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .padding(end = 8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                    ) {
                                                         Text(
-                                                            text = "· Next",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = c.primary,
+                                                            text = w.title,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            color = if (done) c.onSurfaceVariant else c.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                         )
-                                                    } else if (done) {
                                                         Text(
-                                                            text = "· Done",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = c.secondary,
+                                                            text = buildString {
+                                                                append(w.tag)
+                                                                append(" · $estMin min")
+                                                                if (done) append(" · Done")
+                                                            },
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = if (done) c.success else c.onSurfaceVariant,
                                                         )
                                                     }
+                                                    Icon(
+                                                        imageVector = if (done) Icons.Outlined.Check else Icons.Rounded.PlayArrow,
+                                                        contentDescription = if (done) "Completed" else "Play ${w.title}",
+                                                        tint = if (done) c.success else c.primary,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
                                                 }
                                             }
                                         }
-                                        Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = "Play ${w.title}",
-                                            tint = if (done) c.onSurfaceVariant else c.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
                                     }
                                 }
 
                                 todaySolos.forEach { s ->
                                     val done = isSoloDoneToday(s)
-                                    val isNext = !done && nextWorkout == null && nextSolo?.id == s.id
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isNext) c.surfaceContainer else Color.Transparent)
-                                            .clickable { launchSolo(s) }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                                            .testTag("home_today_solo_${s.id}"),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    val isNext = nextFlow == null && nextWorkout == null && !done && nextSolo?.id == s.id
+                                    val itemState = when {
+                                        done -> TimelineItemState.DONE
+                                        isNext -> TimelineItemState.NEXT
+                                        else -> TimelineItemState.UPCOMING
+                                    }
+                                    val isFirst = rowCursor == 0
+                                    val isLast = rowCursor == totalRows - 1
+                                    rowCursor++
+
+                                    TimelineRow(
+                                        itemState = itemState,
+                                        isFirst = isFirst,
+                                        isLast = isLast,
                                     ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                                                contentDescription = if (done) "Completed" else "Remaining",
-                                                tint = when {
-                                                    done -> c.volt
-                                                    isNext -> c.tertiary
-                                                    else -> c.onSurfaceVariant
-                                                },
-                                                modifier = Modifier.size(20.dp),
+                                        if (isNext) {
+                                            val tracks = remember(s.musicTracksJson) { decodeMusicTracks(s.musicTracksJson) }
+                                            val musicLabel = if (tracks.isNotEmpty()) {
+                                                "${tracks.size} ${if (tracks.size > 1) "tracks" else "track"}${if (s.loopMusic) " · Loop" else ""}"
+                                            } else null
+                                            UpNextHeroCard(
+                                                eyebrow = "Solo activity",
+                                                badge = null,
+                                                title = s.name,
+                                                durationMin = s.durationMin,
+                                                stats = if (s.subtitle.isNotBlank()) listOf(s.subtitle) else emptyList(),
+                                                musicLabel = musicLabel,
+                                                primaryLabel = "Start",
+                                                primaryTestTag = "home_play_next_solo",
+                                                onPrimaryClick = { launchSolo(s) },
+                                                secondaryLabel = if (s.isCompletedToday) "Done" else "Mark done",
+                                                secondaryActive = s.isCompletedToday,
+                                                secondaryTestTag = "home_next_solo_log",
+                                                onSecondaryClick = { onToggleSoloLogged(s) },
                                             )
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = s.name,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Medium,
-                                                    ),
-                                                    color = if (done) c.onSurfaceVariant else c.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    text = "Solo · ${s.durationMin} min${if (done) " · Done" else if (isNext) " · Next" else ""}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (done) c.secondary else c.tertiary,
-                                                )
+                                        } else {
+                                            Surface(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(VelonTokens.radii.innerShape)
+                                                    .clickable { launchSolo(s) }
+                                                    .testTag("home_today_solo_${s.id}"),
+                                                shape = VelonTokens.radii.innerShape,
+                                                color = c.surfaceContainer,
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .padding(end = 8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = s.name,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            color = if (done) c.onSurfaceVariant else c.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        Text(
+                                                            text = "Solo · ${s.durationMin} min${if (done) " · Done" else ""}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = if (done) c.success else c.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .clip(CircleShape)
+                                                            .clickable { onToggleSoloLogged(s) },
+                                                        shape = CircleShape,
+                                                        color = if (done) {
+                                                            c.success.copy(alpha = if (c.isDark) 0.24f else 0.16f)
+                                                        } else {
+                                                            c.surfaceContainerHigh
+                                                        },
+                                                    ) {
+                                                        Text(
+                                                            text = if (done) "Done" else "Log",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (done) c.success else c.primary,
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                        )
+                                                    }
+                                                }
                                             }
-                                        }
-                                        Surface(
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .clip(CircleShape)
-                                                .clickable { onToggleSoloLogged(s) },
-                                            shape = CircleShape,
-                                            color = if (done) c.secondaryContainer else c.surfaceContainerHigh,
-                                        ) {
-                                            Text(
-                                                text = if (done) "✓" else "Log",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (done) c.onSecondaryContainer else c.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                            )
                                         }
                                     }
                                 }
@@ -900,7 +895,7 @@ fun HomeScreen(
                 item(key = "home_daily_constraints") {
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         DailyConstraintsCard(
-                            title = "Today's Constraints",
+                            title = "Today's constraints",
                             dateLabel = todayLabel,
                             notes = routineNotes,
                             todayLogsByNoteId = todayNoteLogsById,
@@ -914,7 +909,7 @@ fun HomeScreen(
                 }
             }
 
-            // Routines Section (header + cards grouped with even 12.dp spacing)
+            // Routines Section
             item(key = "home_routines_section") {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -927,11 +922,11 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "Routines",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleMedium,
                             color = c.onSurface,
                         )
                         Text(
-                            text = "+ New Routine",
+                            text = "New routine",
                             style = MaterialTheme.typography.labelMedium,
                             color = c.primary,
                             modifier = Modifier
@@ -943,9 +938,9 @@ fun HomeScreen(
                     }
 
                     if (state.activeRoutines.isEmpty()) {
-                        VelonCard(containerColor = c.surfaceContainerLow) {
+                        VelonCard {
                             Column(
-                                modifier = Modifier.padding(18.dp),
+                                modifier = Modifier.padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
@@ -966,25 +961,22 @@ fun HomeScreen(
                             val wList = state.workouts.filter { it.routineId == routine.id }
                             val sList = state.soloActivities.filter { it.routineId == routine.id }
                             val countSummary = "${wList.size} workout${if (wList.size != 1) "s" else ""}, ${sList.size} solo"
+                            val routineIsFuture = routine.isFutureStart(todayIso)
 
-                            Surface(
+                            VelonCard(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(VelonTokens.radii.cardShape)
                                     .clickable { onOpenRoutineDetails(routine.id) }
                                     .testTag("home_routine_card_${routine.id}"),
-                                shape = RoundedCornerShape(10.dp),
-                                color = c.surfaceContainer,
-                                border = BorderStroke(1.dp, if (isSelected) c.primary.copy(alpha = 0.55f) else c.outlineVariant),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 22.dp),
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Column(
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -992,20 +984,18 @@ fun HomeScreen(
                                         ) {
                                             Text(
                                                 text = routine.name,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                style = MaterialTheme.typography.titleLarge,
                                                 color = c.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
-                                            val routineIsFuture = routine.isFutureStart(todayIso)
                                             Surface(
                                                 shape = CircleShape,
                                                 color = when {
-                                                    routineIsFuture -> c.primaryContainer.copy(alpha = 0.7f)
-                                                    isSelected -> c.secondaryContainer
+                                                    routineIsFuture -> c.surfaceContainerHigh
+                                                    isSelected -> c.success.copy(alpha = if (c.isDark) 0.22f else 0.14f)
                                                     else -> c.surfaceContainerHigh
                                                 },
-                                                border = if (isSelected || routineIsFuture) null else BorderStroke(1.dp, c.outlineVariant),
                                             ) {
                                                 Text(
                                                     text = when {
@@ -1015,11 +1005,11 @@ fun HomeScreen(
                                                     },
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = when {
-                                                        routineIsFuture -> c.onPrimaryContainer
-                                                        isSelected -> c.onSecondaryContainer
+                                                        routineIsFuture -> c.primary
+                                                        isSelected -> c.success
                                                         else -> c.onSurfaceVariant
                                                     },
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                                                 )
                                             }
                                         }
@@ -1032,7 +1022,7 @@ fun HomeScreen(
                                         )
                                     }
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                         contentDescription = "Open ${routine.name}",
                                         tint = c.onSurfaceVariant,
                                         modifier = Modifier.size(22.dp),
@@ -1044,16 +1034,16 @@ fun HomeScreen(
                 }
             }
 
-            // CREATE Quick Actions Row
+            // Quick Create Actions Row
             item(key = "home_create_actions") {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "CREATE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.onSurfaceVariant,
+                        text = "Quick create",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.onSurface,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1061,27 +1051,24 @@ fun HomeScreen(
                     ) {
                         HomeCreateTileButton(
                             label = "Routine",
-                            icon = Icons.Filled.EventRepeat,
+                            icon = Icons.Outlined.EventRepeat,
                             isPrimary = false,
-                            iconTint = c.volt,
                             testTag = "create_routine_btn",
                             onClick = onCreateRoutineFlow,
                             modifier = Modifier.weight(1f),
                         )
                         HomeCreateTileButton(
                             label = "Workout",
-                            icon = Icons.Filled.AddCircle,
+                            icon = Icons.Outlined.Add,
                             isPrimary = true,
-                            iconTint = c.onPrimaryContainer,
                             testTag = "create_workout_btn",
                             onClick = onCreateWorkoutFlow,
                             modifier = Modifier.weight(1f),
                         )
                         HomeCreateTileButton(
                             label = "Solo",
-                            icon = Icons.Filled.DirectionsRun,
+                            icon = Icons.Outlined.DirectionsRun,
                             isPrimary = false,
-                            iconTint = c.tertiary,
                             testTag = "create_solo_btn",
                             onClick = onOpenAddSolo,
                             modifier = Modifier.weight(1f),
@@ -1111,24 +1098,81 @@ fun HomeScreen(
 }
 
 @Composable
+private fun TimelineRow(
+    itemState: TimelineItemState,
+    isFirst: Boolean,
+    isLast: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val c = VelonTokens.colors
+    val lineColor = c.surfaceContainerHigh
+    val dotColor = when (itemState) {
+        TimelineItemState.DONE -> c.success
+        TimelineItemState.NEXT -> c.primary
+        TimelineItemState.UPCOMING -> c.onSurfaceVariant.copy(alpha = 0.45f)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(16.dp)
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(18.dp)
+                    .background(if (isFirst) Color.Transparent else lineColor),
+            )
+            Box(
+                modifier = Modifier
+                    .size(if (itemState == TimelineItemState.NEXT) 12.dp else 9.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .weight(1f)
+                    .background(if (isLast) Color.Transparent else lineColor),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = if (isLast) 0.dp else 12.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun HomeCreateTileButton(
     label: String,
     icon: ImageVector,
     isPrimary: Boolean,
-    iconTint: Color,
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
+    val shape = RoundedCornerShape(VelonTokens.radii.md)
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .minimumInteractiveComponentSize()
+            .velonElevation(shape, elevation = VelonTokens.elevation.card)
+            .clip(shape)
             .clickable(onClick = onClick)
             .testTag(testTag),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isPrimary) c.primaryContainer else c.surfaceContainer,
-        border = if (isPrimary) null else BorderStroke(1.dp, c.outlineVariant),
+        shape = shape,
+        color = if (isPrimary) c.primary else c.surfaceContainer,
     ) {
         Column(
             modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp),
@@ -1138,13 +1182,13 @@ private fun HomeCreateTileButton(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = iconTint,
+                tint = if (isPrimary) c.onPrimary else c.primary,
                 modifier = Modifier.size(22.dp),
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isPrimary) c.onPrimaryContainer else c.onSurface,
+                color = if (isPrimary) c.onPrimary else c.onSurface,
             )
         }
     }

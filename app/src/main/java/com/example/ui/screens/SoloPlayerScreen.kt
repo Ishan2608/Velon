@@ -7,8 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +68,7 @@ import com.example.data.SoloActivityEntity
 import com.example.data.SoloMusicTrack
 import com.example.data.decodeMusicTracks
 import com.example.data.encodeMusicTracks
+import com.example.ui.components.StylizedTimerRing
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonCircleIconButton
 import com.example.ui.components.formatTimeMmSs
@@ -190,9 +189,9 @@ fun SoloPlayerScreen(
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "SOLO ACTIVITY",
+                        text = "Solo activity",
                         style = MaterialTheme.typography.labelSmall,
-                        color = c.tertiary,
+                        color = c.primary,
                     )
                     Text(
                         text = "${solo.durationMin} min · ${solo.subtitle}",
@@ -224,49 +223,18 @@ fun SoloPlayerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Box(
-                    modifier = Modifier.size(228.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = 12.dp.toPx()
-                        drawArc(
-                            color = c.surfaceContainerHigh,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round),
-                        )
-                        drawArc(
-                            color = c.tertiary,
-                            startAngle = -90f,
-                            sweepAngle = 360f * ringProgress,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round),
-                        )
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = if (remainingSeconds == 0) "COMPLETE" else "REMAINING",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.tertiary,
-                        )
-                        Text(
-                            text = formatTimeMmSs(remainingSeconds),
-                            style = VelonMono.heroMobile,
-                            color = c.primary,
-                            modifier = Modifier.testTag("solo_timer_readout"),
-                        )
-                        Text(
-                            text = "${formatTimeMmSs(elapsedSeconds)} elapsed",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.onSurfaceVariant,
-                        )
-                    }
-                }
+                StylizedTimerRing(
+                    diameter = 256.dp,
+                    progress = ringProgress,
+                    remainingSeconds = remainingSeconds,
+                    phaseLabel = if (remainingSeconds == 0) "Complete" else "Remaining",
+                    ringSublabel = "${formatTimeMmSs(elapsedSeconds)} elapsed",
+                    phaseColor = if (remainingSeconds == 0) c.success else c.primary,
+                    phaseBadgeColor = if (remainingSeconds == 0) c.success else c.primary,
+                    isPreparePhase = false,
+                    isPaused = isPaused,
+                    testTag = "solo_timer_readout",
+                )
 
                 Text(
                     text = solo.name,
@@ -280,7 +248,7 @@ fun SoloPlayerScreen(
                     modifier = Modifier
                         .size(68.dp)
                         .clip(CircleShape)
-                        .background(c.primaryContainer)
+                        .background(c.primary)
                         .clickable { isPaused = !isPaused }
                         .testTag("solo_timer_pause_btn"),
                     contentAlignment = Alignment.Center,
@@ -288,7 +256,7 @@ fun SoloPlayerScreen(
                     Icon(
                         imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                         contentDescription = if (isPaused) "Resume timer" else "Pause timer",
-                        tint = c.onPrimaryContainer,
+                        tint = c.onPrimary,
                         modifier = Modifier.size(34.dp),
                     )
                 }
@@ -312,17 +280,17 @@ fun SoloPlayerScreen(
                                 Icon(
                                     imageVector = Icons.Filled.MusicNote,
                                     contentDescription = null,
-                                    tint = if (audioState.isPlaying) c.volt else c.onSurfaceVariant,
+                                    tint = if (audioState.isPlaying) c.primary else c.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = if (audioState.tracks.isEmpty()) {
-                                        "NO MUSIC ADDED"
+                                        "No music added"
                                     } else {
-                                        "MUSIC · ${audioState.currentIndex + 1} OF ${audioState.tracks.size}"
+                                        "Music · ${audioState.currentIndex + 1} of ${audioState.tracks.size}"
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.secondary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.onSurfaceVariant,
                                 )
                             }
 
@@ -338,8 +306,7 @@ fun SoloPlayerScreen(
                                         }
                                         .testTag("solo_player_loop_btn"),
                                     shape = CircleShape,
-                                    color = if (audioState.isLooping) c.secondaryContainer else c.surfaceContainerHigh,
-                                    border = if (audioState.isLooping) BorderStroke(1.dp, c.volt) else BorderStroke(1.dp, c.outlineVariant),
+                                    color = if (audioState.isLooping) c.primary else c.surfaceContainerHigh,
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -349,13 +316,13 @@ fun SoloPlayerScreen(
                                         Icon(
                                             imageVector = Icons.Filled.Repeat,
                                             contentDescription = "Toggle loop",
-                                            tint = if (audioState.isLooping) c.volt else c.onSurfaceVariant,
+                                            tint = if (audioState.isLooping) c.onPrimary else c.onSurfaceVariant,
                                             modifier = Modifier.size(14.dp),
                                         )
                                         Text(
-                                            text = if (audioState.isLooping) "Loop On" else "Loop Off",
+                                            text = if (audioState.isLooping) "Loop on" else "Loop off",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (audioState.isLooping) c.onSecondaryContainer else c.onSurfaceVariant,
+                                            color = if (audioState.isLooping) c.onPrimary else c.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -371,7 +338,6 @@ fun SoloPlayerScreen(
                                     .testTag("solo_player_add_music_btn"),
                                 shape = CircleShape,
                                 color = c.surfaceContainerHigh,
-                                border = BorderStroke(1.dp, c.outlineVariant),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(vertical = 11.dp),
@@ -472,13 +438,11 @@ fun SoloPlayerScreen(
                     audioController.stopAndRelease()
                     onFinish(elapsedSeconds.coerceAtLeast(60))
                 },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primaryContainer,
-                    contentColor = c.onPrimaryContainer,
-                ),
+                shape = VelonTokens.components.button.shape,
+                colors = com.example.ui.components.velonPrimaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
                     .testTag("solo_finish_log_btn"),
             ) {
                 Icon(
@@ -487,7 +451,7 @@ fun SoloPlayerScreen(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = "  Finish & Log Activity",
+                    text = "  Finish & log activity",
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )

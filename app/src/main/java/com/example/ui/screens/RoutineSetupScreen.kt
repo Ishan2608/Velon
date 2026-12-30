@@ -8,9 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -105,10 +102,16 @@ import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonCircleIconButton
 import com.example.ui.components.VelonDatePickerDialog
 import com.example.ui.components.VelonTimePickerDialog
+import com.example.ui.components.velonDestructiveButtonColors
+import com.example.ui.components.velonDialogContainerColor
+import com.example.ui.components.velonDialogShape
+import com.example.ui.components.velonElevation
 import com.example.ui.components.formatTime12Hour
+import com.example.ui.components.velonInputColors
+import com.example.ui.components.velonPrimaryButtonColors
 import com.example.ui.components.velonScreenBackgroundColor
+import com.example.ui.components.velonSwitchColors
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 @Composable
@@ -279,7 +282,7 @@ fun RoutineSetupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
         ) {
             // Header
             Row(
@@ -342,9 +345,9 @@ fun RoutineSetupScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = "ROUTINE NAME",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.secondary,
+                                    text = "Routine name",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.onSurfaceVariant,
                                 )
                                 OutlinedTextField(
                                     value = routineNameDraft,
@@ -362,13 +365,8 @@ fun RoutineSetupScreen(
                                         .fillMaxWidth()
                                         .testTag("routine_name_input"),
                                     textStyle = MaterialTheme.typography.titleLarge.copy(color = c.onSurface),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = c.volt,
-                                        unfocusedBorderColor = c.outlineVariant,
-                                        focusedContainerColor = c.surfaceContainerLow,
-                                        unfocusedContainerColor = c.surfaceContainerLow,
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
+                                    colors = velonInputColors(),
+                                    shape = RoundedCornerShape(18.dp),
                                 )
                                 Text(
                                     text = "${localRoutineWorkouts.size} Workout${if (localRoutineWorkouts.size != 1) "s" else ""} · ${routineSolos.size} Solo",
@@ -389,9 +387,9 @@ fun RoutineSetupScreen(
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = "SCHEDULE & REMINDERS",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.secondary,
+                                        text = "Schedule & reminders",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = c.onSurfaceVariant,
                                     )
                                     Text(
                                         text = if (isFutureStart) {
@@ -400,7 +398,7 @@ fun RoutineSetupScreen(
                                             "Active · Reminders enabled from ${VelonReminderScheduler.formatIsoDisplay(effectiveStartDateIso)}"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isFutureStart) c.volt else c.onSurfaceVariant,
+                                        color = if (isFutureStart) c.primary else c.onSurfaceVariant,
                                         modifier = Modifier.testTag("routine_reminder_status"),
                                     )
                                 }
@@ -410,12 +408,11 @@ fun RoutineSetupScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(18.dp))
                                         .clickable { showStartDatePicker = true }
                                         .testTag("routine_start_date_row"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = c.background,
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -442,7 +439,7 @@ fun RoutineSetupScreen(
                                         }
                                         Text(
                                             text = VelonReminderScheduler.formatIsoDisplay(effectiveStartDateIso),
-                                            style = VelonMono.md,
+                                            style = VelonTokens.mono.md,
                                             color = c.primary,
                                             modifier = Modifier.testTag("routine_start_date_value"),
                                         )
@@ -452,9 +449,8 @@ fun RoutineSetupScreen(
                                 // Optional End Date Toggle + Row
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = c.background,
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -496,10 +492,7 @@ fun RoutineSetupScreen(
                                                         )
                                                     )
                                                 },
-                                                colors = SwitchDefaults.colors(
-                                                    checkedThumbColor = c.onPrimaryContainer,
-                                                    checkedTrackColor = c.primaryContainer,
-                                                ),
+                                                colors = velonSwitchColors(),
                                                 modifier = Modifier.testTag("routine_end_date_toggle"),
                                             )
                                         }
@@ -535,7 +528,7 @@ fun RoutineSetupScreen(
                                                     }
                                                     Text(
                                                         text = VelonReminderScheduler.formatIsoDisplay(currentRoutine.endDateIso),
-                                                        style = VelonMono.md,
+                                                        style = VelonTokens.mono.md,
                                                         color = c.primary,
                                                         modifier = Modifier.testTag("routine_end_date_value"),
                                                     )
@@ -553,8 +546,8 @@ fun RoutineSetupScreen(
                 if (localRoutineWorkouts.size > 1) {
                     item(key = "workout_reorder_hint") {
                         Text(
-                            text = "HOLD & DRAG ANY WORKOUT CARD TO REORDER",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Hold & drag any workout card to reorder",
+                            style = MaterialTheme.typography.bodySmall,
                             color = c.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
@@ -617,7 +610,7 @@ fun RoutineSetupScreen(
                                 }
                                 .then(
                                     if (isDragging) {
-                                        Modifier.border(1.5.dp, c.primary, RoundedCornerShape(20.dp))
+                                        Modifier.velonElevation(VelonTokens.radii.cardShape, elevation = 24.dp)
                                     } else {
                                         Modifier
                                     }
@@ -638,9 +631,9 @@ fun RoutineSetupScreen(
                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
                                         Text(
-                                            text = "WORKOUT ${idx + 1}",
+                                            text = "Workout ${idx + 1}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = c.secondary,
+                                            color = c.onSurfaceVariant,
                                         )
                                         Text(
                                             text = workout.title,
@@ -660,7 +653,7 @@ fun RoutineSetupScreen(
                                         Icon(
                                             imageVector = Icons.Filled.CheckCircle,
                                             contentDescription = "Configured",
-                                            tint = c.volt,
+                                            tint = c.primary,
                                             modifier = Modifier.size(22.dp),
                                         )
                                         Box(
@@ -690,14 +683,14 @@ fun RoutineSetupScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = "WORKOUT TAG",
+                                            text = "Tag",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = c.onSurfaceVariant,
                                         )
                                         Text(
                                             text = if (workout.isMainWorkout()) "Counts for goal" else "Won't count for goal",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (workout.isMainWorkout()) c.volt else c.onSurfaceVariant,
+                                            color = if (workout.isMainWorkout()) c.success else c.onSurfaceVariant,
                                         )
                                     }
                                     Row(
@@ -715,22 +708,13 @@ fun RoutineSetupScreen(
                                                     .clickable { onUpdateWorkout(workout.copy(tag = tagOption)) }
                                                     .testTag("setup_tag_${workout.id}_${tagOption.lowercase()}"),
                                                 shape = CircleShape,
-                                                color = when {
-                                                    active && tagOption == "Main" -> c.primaryContainer
-                                                    active -> c.secondaryContainer
-                                                    else -> c.surfaceContainerLow
-                                                },
-                                                border = if (active) null else BorderStroke(1.dp, c.outlineVariant),
+                                                color = if (active) c.primary else c.surfaceContainerHigh,
                                             ) {
                                                 Text(
                                                     text = tagOption,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = when {
-                                                        active && tagOption == "Main" -> c.onPrimaryContainer
-                                                        active -> c.onSecondaryContainer
-                                                        else -> c.onSurfaceVariant
-                                                    },
-                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                                    color = if (active) c.onPrimary else c.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                                 )
                                             }
                                         }
@@ -740,21 +724,22 @@ fun RoutineSetupScreen(
                                 // Mon-Sun Day Picker
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
-                                        text = "DAYS TO PERFORM",
+                                        text = "Days to perform",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.onSurfaceVariant,
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         WEEKDAY_PAIRS.forEach { (key, letter) ->
                                             val active = assignedSet.contains(key)
-                                            Surface(
+                                            Box(
                                                 modifier = Modifier
-                                                    .weight(1f)
                                                     .minimumInteractiveComponentSize()
-                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .size(38.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (active) c.primary else c.surfaceContainerHigh)
                                                     .clickable {
                                                         val updated = assignedSet.toMutableSet()
                                                         if (active) updated.remove(key) else updated.add(key)
@@ -762,39 +747,31 @@ fun RoutineSetupScreen(
                                                         onUpdateWorkout(workout.copy(assignedDaysCsv = ordered.joinToString(",")))
                                                     }
                                                     .testTag("assign_day_${workout.id}_$key"),
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = if (active) c.primaryContainer else c.surfaceContainerLow,
-                                                border = if (active) null else BorderStroke(1.dp, c.outlineVariant),
+                                                contentAlignment = Alignment.Center,
                                             ) {
-                                                Box(
-                                                    modifier = Modifier.padding(vertical = 10.dp),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        text = letter,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
-                                                    )
-                                                }
+                                                Text(
+                                                    text = letter,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (active) c.onPrimary else c.onSurfaceVariant,
+                                                )
                                             }
                                         }
                                     }
                                 }
 
-                                // Reminder Time Row (opens dark Material 3 VelonTimePickerDialog)
+                                // Reminder Time Row
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(18.dp))
                                         .clickable {
                                             maybeRequestNotificationPermission()
                                             timePickerWorkout = workout
                                         }
                                         .testTag("reminder_time_${workout.id}"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = c.background,
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -819,7 +796,7 @@ fun RoutineSetupScreen(
                                         }
                                         Text(
                                             text = if (is24h) workout.reminderTime else formatTime12Hour(workout.reminderTime),
-                                            style = VelonMono.md,
+                                            style = VelonTokens.mono.md,
                                             color = c.primary,
                                         )
                                     }
@@ -832,18 +809,11 @@ fun RoutineSetupScreen(
                                         noteDraft = it
                                         onUpdateWorkout(workout.copy(notes = it))
                                     },
-                                    label = { Text("ROUTINE NOTES", style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text("Routine notes", style = MaterialTheme.typography.labelSmall) },
                                     minLines = 2,
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = c.volt,
-                                        unfocusedBorderColor = c.outlineVariant,
-                                        focusedContainerColor = c.surfaceContainerLow,
-                                        unfocusedContainerColor = c.surfaceContainerLow,
-                                        focusedTextColor = c.onSurface,
-                                        unfocusedTextColor = c.onSurface,
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
+                                    colors = velonInputColors(),
+                                    shape = RoundedCornerShape(18.dp),
                                 )
                             }
                         }
@@ -885,7 +855,7 @@ fun RoutineSetupScreen(
                                     ) {
                                         Text(
                                             text = "${routineFlows.size}",
-                                            style = VelonMono.sm,
+                                            style = VelonTokens.mono.sm,
                                             color = c.secondary,
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                         )
@@ -895,9 +865,8 @@ fun RoutineSetupScreen(
                                 if (routineFlows.isEmpty()) {
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = c.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = c.background,
                                     ) {
                                         Text(
                                             text = if (localRoutineWorkouts.size < 2) {
@@ -929,12 +898,11 @@ fun RoutineSetupScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .testTag("setup_flow_card_${flow.id}"),
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = c.primaryContainer.copy(alpha = 0.12f),
-                                            border = BorderStroke(1.dp, c.primary.copy(alpha = 0.35f)),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = c.surfaceContainerHigh.copy(alpha = 0.65f),
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(12.dp),
+                                                modifier = Modifier.padding(14.dp),
                                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
                                                 Row(
@@ -946,9 +914,9 @@ fun RoutineSetupScreen(
                                                         modifier = Modifier.weight(1f),
                                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                                     ) {
-                                                        val breakLabel = if (breakSec > 0) " · ${breakSec}s BREAK" else ""
+                                                        val breakLabel = if (breakSec > 0) " · ${breakSec}s break" else ""
                                                         Text(
-                                                            text = "AUTO-PLAY · ${orderedWorkouts.size} WORKOUT${if (orderedWorkouts.size != 1) "S" else ""}$breakLabel · ~$totalMin MIN",
+                                                            text = "Auto-play · ${orderedWorkouts.size} workout${if (orderedWorkouts.size != 1) "s" else ""}$breakLabel · ~$totalMin min",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = c.primary,
                                                         )
@@ -1003,6 +971,7 @@ fun RoutineSetupScreen(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
                                         .clip(CircleShape)
                                         .clickable {
                                             editingFlow = null
@@ -1011,7 +980,6 @@ fun RoutineSetupScreen(
                                         .testTag("setup_create_flow_btn"),
                                     shape = CircleShape,
                                     color = c.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(vertical = 12.dp),
@@ -1045,18 +1013,17 @@ fun RoutineSetupScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "ADD FROM BUILDER",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.secondary,
+                                    text = "Add from Builder",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.onSurfaceVariant,
                                 )
                                 unassignedWorkouts.forEach { workout ->
                                     val roundCount = state.rounds.count { it.workoutId == workout.id }
                                     val (estMin, _) = estimateMinutes(workout)
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = c.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = c.background,
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1099,17 +1066,18 @@ fun RoutineSetupScreen(
                     }
                 }
 
-                // Add Workout dashed CTA
+                // Add Workout CTA
                 item(key = "create_and_add_workout_cta") {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
+                            .minimumInteractiveComponentSize()
+                            .velonElevation(VelonTokens.radii.pillShape, elevation = 10.dp)
+                            .clip(CircleShape)
                             .clickable(onClick = onAddWorkout)
                             .testTag("setup_add_workout_btn"),
-                        shape = RoundedCornerShape(20.dp),
-                        color = c.surfaceContainerLow,
-                        border = BorderStroke(1.dp, c.outline),
+                        shape = CircleShape,
+                        color = c.surfaceContainer,
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -1145,9 +1113,9 @@ fun RoutineSetupScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = "SOLO ACTIVITY",
+                                    text = "Solo activity",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = c.tertiary,
+                                    color = c.onSurfaceVariant,
                                 )
                                 Text(
                                     text = solo.name,
@@ -1167,13 +1135,13 @@ fun RoutineSetupScreen(
                                         Icon(
                                             imageVector = Icons.Filled.MusicNote,
                                             contentDescription = null,
-                                            tint = c.volt,
+                                            tint = c.primary,
                                             modifier = Modifier.size(13.dp),
                                         )
                                         Text(
                                             text = "${tracks.size} song${if (tracks.size > 1) "s" else ""}${if (solo.loopMusic) " · Loop" else ""}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = c.volt,
+                                            color = c.primary,
                                         )
                                     }
                                 }
@@ -1218,9 +1186,9 @@ fun RoutineSetupScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "ADD EXISTING SOLO ACTIVITY",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.tertiary,
+                                    text = "Add existing solo activity",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.onSurfaceVariant,
                                 )
                                 availableSolos.forEach { solo ->
                                     val otherRoutineName = if (solo.routineId != 0L) {
@@ -1229,9 +1197,8 @@ fun RoutineSetupScreen(
                                     val tracks = remember(solo.musicTracksJson) { decodeMusicTracks(solo.musicTracksJson) }
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = c.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = c.background,
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1293,12 +1260,13 @@ fun RoutineSetupScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
+                            .minimumInteractiveComponentSize()
+                            .velonElevation(VelonTokens.radii.pillShape, elevation = 10.dp)
+                            .clip(CircleShape)
                             .clickable(onClick = onAddSolo)
                             .testTag("setup_create_solo_card_btn"),
-                        shape = RoundedCornerShape(20.dp),
-                        color = c.surfaceContainerLow,
-                        border = BorderStroke(1.dp, c.outline),
+                        shape = CircleShape,
+                        color = c.surfaceContainer,
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -1345,12 +1313,11 @@ fun RoutineSetupScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("note_item_${note.id}"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = c.background,
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                        modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -1362,12 +1329,12 @@ fun RoutineSetupScreen(
                                             val todayCount = (todayLog?.counterValue ?: 0).coerceIn(0, note.dailyTarget.coerceAtLeast(1))
                                             Text(
                                                 text = when (note.type) {
-                                                    "counter" -> "DAILY COUNTER · TARGET ${note.dailyTarget} / DAY"
-                                                    "yesno" -> "DAILY CHECK-IN · YES / NO"
-                                                    else -> "DAILY NOTE · RESETS EACH DAY"
+                                                    "counter" -> "Daily counter · Target ${note.dailyTarget} / day"
+                                                    "yesno" -> "Daily check-in · Yes / No"
+                                                    else -> "Daily note · Resets each day"
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = if (note.type == "yesno") c.tertiary else c.secondary,
+                                                color = c.onSurfaceVariant,
                                             )
                                             Text(
                                                 text = note.prompt,
@@ -1435,9 +1402,8 @@ fun RoutineSetupScreen(
                             // Add new note builder box
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                color = c.surfaceContainerLow,
-                                border = BorderStroke(1.dp, c.outlineVariant),
+                                shape = RoundedCornerShape(18.dp),
+                                color = c.background,
                             ) {
                                 Column(
                                     modifier = Modifier.padding(12.dp),
@@ -1486,15 +1452,8 @@ fun RoutineSetupScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("note_prompt_input"),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = c.volt,
-                                                unfocusedBorderColor = c.outlineVariant,
-                                                focusedContainerColor = c.surfaceContainer,
-                                                unfocusedContainerColor = c.surfaceContainer,
-                                                focusedTextColor = c.onSurface,
-                                                unfocusedTextColor = c.onSurface,
-                                            ),
-                                            shape = RoundedCornerShape(12.dp),
+                                            colors = velonInputColors(containerColor = c.surfaceContainer),
+                                            shape = RoundedCornerShape(18.dp),
                                         )
                                         if (noteType == "counter") {
                                             OutlinedTextField(
@@ -1503,14 +1462,9 @@ fun RoutineSetupScreen(
                                                 singleLine = true,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                                 modifier = Modifier.width(64.dp),
-                                                textStyle = VelonMono.md.copy(color = c.primary),
-                                                colors = OutlinedTextFieldDefaults.colors(
-                                                    focusedBorderColor = c.volt,
-                                                    unfocusedBorderColor = c.outlineVariant,
-                                                    focusedContainerColor = c.surfaceContainer,
-                                                    unfocusedContainerColor = c.surfaceContainer,
-                                                ),
-                                                shape = RoundedCornerShape(12.dp),
+                                                textStyle = VelonTokens.mono.md.copy(color = c.primary),
+                                                colors = velonInputColors(containerColor = c.surfaceContainer),
+                                                shape = RoundedCornerShape(18.dp),
                                             )
                                         }
                                     }
@@ -1518,6 +1472,7 @@ fun RoutineSetupScreen(
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
                                             .clip(CircleShape)
                                             .clickable {
                                                 if (notePrompt.isNotBlank()) {
@@ -1528,16 +1483,15 @@ fun RoutineSetupScreen(
                                             .testTag("add_note_constraint_btn"),
                                         shape = CircleShape,
                                         color = c.surfaceContainerHigh,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
                                     ) {
                                         Box(
                                             modifier = Modifier.padding(vertical = 12.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                text = "+ Add Note / Constraint",
+                                                text = "Add note or constraint",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = c.onSurface,
+                                                color = c.primary,
                                             )
                                         }
                                     }
@@ -1549,18 +1503,17 @@ fun RoutineSetupScreen(
             }
 
             // Sticky Bottom Save Bar
-            HorizontalDivider(color = c.outlineVariant)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(c.surfaceContainerLowest)
+                    .background(c.surfaceContainer)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "+ Add Solo Activity",
+                    text = "Add solo activity",
                     style = MaterialTheme.typography.labelLarge,
                     color = c.primary,
                     modifier = Modifier
@@ -1577,13 +1530,10 @@ fun RoutineSetupScreen(
                         onBack()
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
+                    colors = velonPrimaryButtonColors(),
                     modifier = Modifier.testTag("save_routine_btn"),
                 ) {
-                    Text("Save Routine", style = MaterialTheme.typography.labelLarge)
+                    Text("Save routine", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -1642,10 +1592,11 @@ fun RoutineSetupScreen(
     editingNote?.let { target ->
         AlertDialog(
             onDismissRequest = { editingNote = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
-                    text = "Edit Constraint",
+                    text = "Edit constraint",
                     style = MaterialTheme.typography.titleLarge,
                     color = c.onSurface,
                 )
@@ -1656,7 +1607,7 @@ fun RoutineSetupScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(c.surfaceContainerLow)
+                            .background(c.surfaceContainerHigh)
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -1667,7 +1618,7 @@ fun RoutineSetupScreen(
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
                                     .clip(CircleShape)
-                                    .background(if (active) c.primaryContainer else Color.Transparent)
+                                    .background(if (active) c.surfaceContainer else Color.Transparent)
                                     .clickable { editNoteType = key }
                                     .padding(vertical = 8.dp)
                                     .testTag("edit_note_type_$key"),
@@ -1676,7 +1627,7 @@ fun RoutineSetupScreen(
                                 Text(
                                     text = lbl,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                    color = if (active) c.primary else c.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1685,40 +1636,28 @@ fun RoutineSetupScreen(
                     OutlinedTextField(
                         value = editNotePrompt,
                         onValueChange = { editNotePrompt = it },
-                        label = { Text("Prompt / Constraint", style = MaterialTheme.typography.labelSmall) },
+                        label = { Text("Prompt or constraint", style = MaterialTheme.typography.labelSmall) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("edit_note_prompt_input"),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = c.volt,
-                            unfocusedBorderColor = c.outlineVariant,
-                            focusedContainerColor = c.surfaceContainerLow,
-                            unfocusedContainerColor = c.surfaceContainerLow,
-                            focusedTextColor = c.onSurface,
-                            unfocusedTextColor = c.onSurface,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = velonInputColors(),
+                        shape = VelonTokens.components.input.shape,
                     )
 
                     if (editNoteType == "counter") {
                         OutlinedTextField(
                             value = editNoteTargetText,
                             onValueChange = { editNoteTargetText = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Daily Target", style = MaterialTheme.typography.labelSmall) },
+                            label = { Text("Daily target", style = MaterialTheme.typography.labelSmall) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("edit_note_target_input"),
-                            textStyle = VelonMono.md.copy(color = c.primary),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = c.volt,
-                                unfocusedBorderColor = c.outlineVariant,
-                                focusedContainerColor = c.surfaceContainerLow,
-                                unfocusedContainerColor = c.surfaceContainerLow,
-                            ),
-                            shape = RoundedCornerShape(12.dp),
+                            textStyle = VelonTokens.mono.md.copy(color = c.primary),
+                            colors = velonInputColors(),
+                            shape = VelonTokens.components.input.shape,
                         )
                     }
                 }
@@ -1738,11 +1677,8 @@ fun RoutineSetupScreen(
                         editingNote = null
                     },
                     enabled = editNotePrompt.isNotBlank(),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonPrimaryButtonColors(),
                     modifier = Modifier.testTag("confirm_edit_note_btn"),
                 ) { Text("Save") }
             },
@@ -1758,10 +1694,11 @@ fun RoutineSetupScreen(
     notePendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { notePendingDelete = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
-                    text = "Delete Constraint?",
+                    text = "Delete constraint?",
                     style = MaterialTheme.typography.titleLarge,
                     color = c.onSurface,
                 )
@@ -1779,10 +1716,8 @@ fun RoutineSetupScreen(
                         onDeleteNote(target.id)
                         notePendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_note_btn"),
                 ) { Text("Delete") }
             },
@@ -1798,10 +1733,11 @@ fun RoutineSetupScreen(
     if (showDeleteRoutineDialog && currentRoutine != null) {
         AlertDialog(
             onDismissRequest = { showDeleteRoutineDialog = false },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
-                    text = "Delete Routine?",
+                    text = "Delete routine?",
                     style = MaterialTheme.typography.titleLarge,
                     color = c.onSurface,
                 )
@@ -1819,10 +1755,8 @@ fun RoutineSetupScreen(
                         showDeleteRoutineDialog = false
                         onDeleteRoutine(currentRoutine.id)
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_routine_btn"),
                 ) { Text("Delete") }
             },
@@ -1855,7 +1789,8 @@ fun RoutineSetupScreen(
     flowPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { flowPendingDelete = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
                     text = "Delete Flow?",
@@ -1876,10 +1811,8 @@ fun RoutineSetupScreen(
                         onDeleteFlow(target.id)
                         flowPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_flow_btn"),
                 ) { Text("Delete") }
             },

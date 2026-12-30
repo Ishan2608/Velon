@@ -6,10 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,13 +19,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,15 +51,13 @@ import com.example.ui.screens.WorkoutBuilderScreen
 import com.example.ui.screens.WorkoutCompleteScreen
 import com.example.ui.screens.WorkoutsListScreen
 import com.example.ui.theme.VelonTheme
-import com.example.ui.theme.VelonTokens
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         setContent {
             VelonApp()
@@ -114,50 +104,13 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
         }
     }
 
-    val reloadProgress = remember { Animatable(1f) }
-    val washAlpha = remember { Animatable(0f) }
-    var lastObservedThemeId by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(state.prefs.selectedThemeId) {
-        val current = state.prefs.selectedThemeId
-        val prev = lastObservedThemeId
-        lastObservedThemeId = current
-        if (prev != null && prev != current) {
-            reloadProgress.snapTo(0f)
-            washAlpha.snapTo(0.28f)
-            launch {
-                reloadProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-                )
-            }
-            launch {
-                washAlpha.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
-                )
-            }
-        }
-    }
-
     VelonTheme(
-        themeId = state.prefs.selectedThemeId,
         isDark = isDark,
     ) {
-        val activeColors = VelonTokens.colors
-        val contentScale = 0.975f + 0.025f * reloadProgress.value
-        val contentAlpha = 0.72f + 0.28f * reloadProgress.value
-
         Box(modifier = Modifier.fillMaxSize()) {
             VelonAmbientBackdrop()
             Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = contentScale
-                        scaleY = contentScale
-                        alpha = contentAlpha
-                    },
+                modifier = Modifier.fillMaxSize(),
                 containerColor = ComposeColor.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -627,7 +580,6 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                     }
                                 }
                             },
-                            onSelectTheme = vm::setTheme,
                             onSetDarkMode = vm::setDarkMode,
                             onSetSoundCues = vm::setSoundCues,
                             onSetAutoRotate = vm::setAutoRotate,
@@ -641,21 +593,6 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                 }
             }
         }
-            if (washAlpha.value > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    activeColors.primaryContainer.copy(alpha = washAlpha.value),
-                                    activeColors.primary.copy(alpha = washAlpha.value * 0.4f),
-                                    ComposeColor.Transparent,
-                                ),
-                            ),
-                        ),
-                )
-            }
         }
     }
 }

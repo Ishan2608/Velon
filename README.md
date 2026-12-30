@@ -1,52 +1,53 @@
 # Velon
 
-**Velon** is a local-first Android workout, routine, and flow tracker built with **Kotlin** and **Jetpack Compose**. Organize structured training into routines, build nested round-based workouts, chain workouts into back-to-back **Flows**, track habits and progression, time sessions with a built-in **Focus Time** stopwatch, and personalize the app with dark/light color schemes and animated seasonal themes.
+**Velon** (*Spanish velón*, steady candle or oil lamp, rooted in Latin *vigilāre*, "to keep watch") is a local-first Android workout, routine, and flow tracker built with **Kotlin** and **Jetpack Compose**. Organize structured training into routines, build nested round-based workouts, chain workouts into back-to-back **Flows**, track daily constraints and custom metrics, time sessions with a built-in **Focus** Stopwatch & Countdown Timer (with optional local music), and enjoy a calm, soft low-glare interface in Light or Dark mode.
 
-For a complete, design-free functional specification (screens, components, data models, and business rules), see [`APP.md`](./APP.md).
+For a complete functional specification (screens, components, data models, and business rules), see [`APP.md`](./APP.md).
 
 ---
 
 ## Features
 
-- **Routines & Treasure Vault** — Manage active training routines with optional start/end dates, weekday schedules (`Mon`–`Sun`), daily notes/constraints (`counter`, `yesno`, or `text`), and an archive (**Treasure Vault**) for completed routines.
-- **Workout Builder** — Create workouts with tags (`Main`, `Warm-up`, `Activation`, `Cooldown`, `Relaxed`, `Accessory`), workout-level loop counts, nested rounds, round loops/breaks, and **timed** or **rep-based** exercises with live duration estimates.
-- **Workout Flows** — Chain multiple workouts inside a routine into an ordered **Flow** that runs automatically back-to-back in the player with seamless transitions.
-- **Active Workout Player** — Guided portrait and landscape player with a 5-second prepare countdown, circular progress ring, rep/set tracker chips, breaks, keep-screen-awake support, and distinct audio cues (per-second ticks, last-5-second countdown cue, and phase-end chime).
-- **Solo Activities & Local Music** — Track standalone activities (walks, runs, mobility) with optional local audio playlists via Android's document picker (no broad storage permissions required).
-- **Focus Time Stopwatch** — Dedicated **Focus** tab in the bottom navigation bar featuring a 60-tick sweeping chrono dial, centisecond readout, laps with **Fastest / Average / Slowest** split analytics, background persistence across tab switches, and one-tap **Save to Activity Log**.
-- **Progress & Weekly Goals** — Track weekly `Main` session goals (with manual `−`/`+` overrides), active minutes, exercise progression charts (`4W`, `3M`, `All`), and routine note adherence.
-- **Up Next Hero & Motivation Quotes** — Bold accent **Up Next** card on Home with side-by-side **Start** and **Mark Done** actions, plus a clickable quote card leading to full quote CRUD with Shuffle and Pinned modes.
-- **Smart Reminders** — Local `AlarmManager` notifications for active routines' scheduled workouts, Workout Flows, and solo activities.
-- **Themes & Animated Seasonal Atmospheres** — Minimal Flat UI with Dark/Light mode and 14 color schemes:
-  - **Calm & Classic (10):** Soft Steel *(default)*, Warm Terracotta, Crimson, Dusty Rose, Deep Slate, Soft Plum, Warm Sand, Twilight Lavender, Titanium Mist, Muted Copper.
-  - **Live Seasonal Themes (4):** **Spring** (drifting blossom petals), **Summer** (rising sunlight motes), **Autumn** (tumbling leaves), and **Winter** (falling snowflakes)—complete with atmospheric gradients, translucent rim-tinted cards, and a smooth reload transition when switching themes.
-- **Backup & Restore** — Export and import backups as JSON covering all 10 Room tables (`routines`, `workouts`, `rounds`, `exercises`, `soloActivities`, `notes`, `quotes`, `flows`, `progressEntries`, `sessionLogs`), plus **Reset Routine Schedule** and **Clean Slate** options.
+- **Clean Slate by Default** — Fresh installs start with zero sample routines, workouts, solo activities, logs, streaks, or progress entries. Only the **4 built-in motivation quotes** are pre-populated so your dashboard feels calm and ready to build from scratch.
+- **Routines & Treasure Vault** — Manage active training routines with start dates (future-start routines are excluded from Today's checklist and Up Next), optional target end dates, weekday schedules (`Mon`–`Sun`), daily notes/constraints (`counter`, `yesno`, or `text`), and an archive (**Treasure Vault**) for completed routines.
+- **Workout Builder** — Create workouts with 4 focused tags (`Warm Up`, `Main`, `Cool Down`, `Endurance`), workout-level loop counts, nested rounds (with icon-based delete), round loops/breaks, and **timed** or **rep-based** exercises with live duration estimates.
+- **Workout Flows** — Chain multiple workouts inside a routine into an ordered **Flow** with a configurable break between workouts (`breakBetweenWorkoutsSec`) that runs automatically back-to-back in the player.
+- **Active Workout Player** — Guided portrait and landscape player with a 5-second prepare countdown, ambient phase glow, chronograph progress ring, rep/set tracker chips, breaks, keep-screen-awake support, and audio cues (per-second ticks, last-5-second countdown cue, and phase-end chime).
+- **Solo Activities & Local Music** — Create, edit, and assign standalone or routine-linked solo activities (walks, runs, mobility) with weekday schedules, reminders, and optional local audio playlists via Android's document picker (no broad storage permissions required).
+- **Swipeable Builder Library** — Top segmented tabs (**Workouts** | **Solo Activities**) synchronized with a horizontal swipe pager and independent scroll positions. Tap any Workout or Solo Activity card to edit it.
+- **Focus (Stopwatch & Timer)** — Dedicated **Focus** tab offering both:
+  - **Stopwatch** mode with a 60-tick analog chrono dial, centisecond readout, laps with **Fastest / Average / Slowest** split analytics, background persistence, and save-to-log.
+  - **Timer** mode with custom countdown durations, quick **+1m** extension, optional local audio playlists (**Loop** or **Play once**), completion cue, and save-to-log.
+- **Progress, Custom Trackers & Weekly Goals** — Track weekly `Main` session goals (with manual `−`/`+` overrides), active time, dynamic **My trackers** custom numeric metrics with trend charts on any date, auto-recorded exercise progression charts (`4W`, `3M`, `All`), and 7-day constraint adherence.
+- **Up Next Hero & Motivation Quotes** — Accent **Up Next** card on Home with **Start** and **Mark Done** actions, plus a flat editorial quote card (regular italic **Tinos** serif, overlapping top-left quote badge, subtle lavender border, sage accent rule, and watermark) leading to full quote CRUD with Shuffle and Pinned modes.
+- **Smart Reminders** — Local `AlarmManager` notifications for active routines' scheduled workouts and assigned/standalone solo activities.
+- **Calm Theme (Light & Dark)** — A single **Calm** visual language built around **Figtree** UI typography (**Tinos** serif for quotes), airy lavender & sage tonal palettes, soft shadows, and mostly borderless elevated cards. Switch freely between **Light** *(default)* and **Dark** mode in Settings, where you can also find an **About the name** card explaining *Velon*.
+- **Backup & Restore** — Export and import backups as JSON covering all **13 Room tables**, plus **Reset routine schedule** (clears user data, restores Light mode & the 4 built-in quotes) and **Clean slate** (wipes all user data while keeping the 4 built-in quotes).
 
 ---
 
 ## Navigation
 
-Bottom navigation provides 5 top-level tabs:
+Bottom navigation provides **4 top-level tabs**, with **Settings** accessible from the gear icon next to the streak badge on **Home** (and from **Progress → View Vault**):
 
 | Tab | Route | Screen |
 |---|---|---|
-| **Home** | `routine` | Daily landing hub: quote, Up Next hero card, Today's Progress checklist, active routines, quick create actions |
-| **Builder** | `builder` | Workout library across all routines and unassigned workouts |
-| **Focus** | `focus` | Focus Time precision stopwatch and lap tracker |
-| **Progress** | `progress` | Weekly goal, active minutes, progression charts, note adherence, routine completion |
-| **Settings** | `settings` | Dark/Light mode, color schemes & seasonal themes, playback toggles, Treasure Vault, backup/reset |
+| **Home** | `routine` | Daily hub: streak, Settings icon, quote, Up Next hero card, Today's Progress, Today's Constraints, active routines, quick create actions |
+| **Builder** | `builder` | Swipeable **Workouts** \| **Solo Activities** library (create, reorder, play, edit, delete) |
+| **Focus** | `focus` | **Stopwatch** and **Timer** (with optional local music playlists) |
+| **Progress** | `progress` | Weekly goal, active time, My trackers, dynamic exercise charts, 7-day constraint adherence, routine milestone |
 
-Additional nested/modal routes include `routine_details`, `routine_setup`, `quotes`, `builder_edit`, `add_exercise/{mode}`, `player`, `solo_player/{playMusic}/{loopMusic}`, and `summary`.
+Additional nested/modal routes include `routine_details`, `routine_setup`, `quotes`, `builder_edit`, `add_exercise/{mode}`, `edit_solo/{soloId}`, `player`, `solo_player/{playMusic}/{loopMusic}`, `summary`, and `settings`.
 
 ---
 
 ## Tech Stack
 
 - **Language:** Kotlin
-- **UI:** Jetpack Compose + Material 3 (Edge-to-Edge, `WindowInsets` handling, adaptive max-width layouts)
+- **UI:** Jetpack Compose + Material 3 (Edge-to-Edge, `WindowInsets` handling, adaptive max-width layouts, Figtree + Tinos serif typography)
 - **Navigation:** Navigation Compose
 - **Architecture:** MVVM (`VelonViewModel` + `StateFlow` + `VelonRepository`)
-- **Local Persistence:** Room SQLite (`velon.db`, schema v6 with migrations `1→6`) + Jetpack DataStore (`velon_prefs`)
+- **Local Persistence:** Room SQLite (`velon.db`, **schema v9**, **13 tables**, migrations `1→9`) + Jetpack DataStore (`velon_prefs`)
 - **Background & Media:** `AlarmManager` + `BroadcastReceiver` (`ReminderReceiver`), `MediaPlayer` (`SoloAudioController`), `ToneGenerator`
 - **Build System:** Gradle (Kotlin DSL) with Version Catalog (`gradle/libs.versions.toml`) and KSP
 
@@ -56,23 +57,23 @@ Additional nested/modal routes include `routine_details`, `routine_setup`, `quot
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt                  # App entry point, NavHost, theme reload transition
+├── MainActivity.kt                  # App entry point, NavHost, system bar styling
 ├── audio/
 │   └── SoloAudioController.kt       # Local playlist MediaPlayer wrapper
 ├── data/
-│   ├── Entities.kt                  # Room entities, weekday/day-parsing helpers, domain models
-│   ├── PreferencesManager.kt        # DataStore preferences & stats
-│   ├── VelonBackupHelper.kt         # JSON export/import across all 10 tables
+│   ├── Entities.kt                  # Room entities, WORKOUT_TAGS, weekday & future-start helpers
+│   ├── PreferencesManager.kt        # DataStore preferences, stats & focus timer settings
+│   ├── VelonBackupHelper.kt         # JSON export/import across all 13 tables
 │   ├── VelonDao.kt                  # Room DAO queries & clear/insert helpers
-│   ├── VelonDatabase.kt             # Room database (v6) & migrations
-│   └── VelonRepository.kt           # Data layer, cascades, seeding, completion logic
+│   ├── VelonDatabase.kt             # Room database (v9) & migrations 1→9
+│   └── VelonRepository.kt           # Data layer, cascades, clean-slate seeding & quotes
 ├── reminders/
 │   └── VelonReminderScheduler.kt    # AlarmManager scheduler & ReminderReceiver
 └── ui/
-    ├── VelonViewModel.kt            # Shared UI state, flows, stopwatch, actions
-    ├── components/                  # Reusable cards, UpNextHeroCard, backdrop particles, pickers, dialogs
-    ├── screens/                     # 13 active Jetpack Compose screens
-    └── theme/                       # Material 3 theme, typography, VelonPalette (14 dark/light pairs)
+    ├── VelonViewModel.kt            # Shared UI state, flows, stopwatch, timer & music state
+    ├── components/                  # 11 reusable components + VelonStyles.kt style helpers
+    ├── screens/                     # 14 Jetpack Compose screen files (13 screens + FocusTimerContent)
+    └── theme/                       # 4 files: Material 3 Theme, Type, VelonDesignTokens, VelonPalette
 ```
 
 ---
@@ -269,11 +270,11 @@ You don't need an emulator — install directly on any Android 7.0+ (API 24+) ph
 
 ## Permissions
 
-- **`POST_NOTIFICATIONS`** — Runtime permission requested on Android 13+ for workout, flow, and solo reminder notifications.
+- **`POST_NOTIFICATIONS`** — Runtime permission requested on Android 13+ for workout and solo activity reminder notifications.
 - **Local Audio & Backups** — Accessed exclusively via the Android Storage Access Framework (`OpenMultipleDocuments` / `CreateDocument` / `OpenDocument`), avoiding broad storage permissions.
 
 ---
 
 ## Documentation
 
-- [`APP.md`](./APP.md) — Complete functional specification, screen-by-screen breakdown, Room schema, DataStore keys, and core business logic.
+- [`APP.md`](./APP.md) — Complete functional specification, screen-by-screen breakdown, Room **v9** schema, DataStore keys, and core business logic.

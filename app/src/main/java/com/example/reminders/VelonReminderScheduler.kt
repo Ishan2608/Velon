@@ -18,8 +18,6 @@ import com.example.data.RoutineEntity
 import com.example.data.SoloActivityEntity
 import com.example.data.VelonDatabase
 import com.example.data.WorkoutEntity
-import com.example.data.WorkoutFlowEntity
-import com.example.data.orderedWorkoutIds
 import com.example.data.parseDaysList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +104,6 @@ object VelonReminderScheduler {
         routines: List<RoutineEntity>,
         workouts: List<WorkoutEntity>,
         solos: List<SoloActivityEntity>,
-        flows: List<WorkoutFlowEntity> = emptyList(),
     ) {
         val appCtx = context.applicationContext
         val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -284,7 +281,6 @@ class ReminderReceiver : BroadcastReceiver() {
                     routines = dao.getAllRoutines(),
                     workouts = dao.getAllWorkouts(),
                     solos = dao.getAllSoloActivities(),
-                    flows = dao.getAllFlows(),
                 )
             } finally {
                 pendingResult.finish()

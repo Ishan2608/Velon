@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -93,15 +92,14 @@ fun VelonTimePickerDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = c.surfaceContainer,
-            border = BorderStroke(1.dp, c.outlineVariant),
+                .padding(horizontal = VelonTokens.spacing.screenHorizontal),
+            shape = velonDialogShape(),
+            color = velonDialogContainerColor(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                modifier = Modifier.padding(VelonTokens.spacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(VelonTokens.spacing.lg),
             ) {
                 Text(
                     text = title,
@@ -144,14 +142,11 @@ fun VelonTimePickerDialog(
                                 val formatted = "%02d:%02d".format(state.hour, state.minute)
                                 onConfirm(formatted)
                             },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = c.primaryContainer,
-                                contentColor = c.onPrimaryContainer,
-                            ),
+                            shape = VelonTokens.components.button.shape,
+                            colors = velonPrimaryButtonColors(),
                             modifier = Modifier.testTag("time_picker_confirm_btn"),
                         ) {
-                            Text("Set Time", style = MaterialTheme.typography.labelLarge)
+                            Text("Set time", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -220,18 +215,16 @@ fun VelonDatePickerDialog(
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
-        colors = DatePickerDefaults.colors(containerColor = c.surfaceContainer),
+        shape = velonDialogShape(),
+        colors = DatePickerDefaults.colors(containerColor = velonDialogContainerColor()),
         confirmButton = {
             Button(
                 onClick = {
                     val millis = state.selectedDateMillis ?: initialMillis
                     onConfirm(utcMillisToIso(millis))
                 },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primaryContainer,
-                    contentColor = c.onPrimaryContainer,
-                ),
+                shape = VelonTokens.components.button.shape,
+                colors = velonPrimaryButtonColors(),
                 modifier = Modifier.testTag("date_picker_confirm_btn"),
             ) {
                 Text("Select", style = MaterialTheme.typography.labelLarge)

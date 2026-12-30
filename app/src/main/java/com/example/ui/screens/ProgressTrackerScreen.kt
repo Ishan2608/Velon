@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoGraph
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.WorkspacePremium
@@ -37,7 +37,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -60,6 +59,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,8 +74,11 @@ import com.example.ui.components.TrackYourValuesCard
 import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonDatePickerDialog
+import com.example.ui.components.velonElevation
+import com.example.ui.components.velonPrimaryButtonColors
 import com.example.ui.components.velonScreenBackgroundColor
-import com.example.ui.theme.VelonMono
+import com.example.ui.components.velonSwitchColors
+import com.example.ui.components.velonTonalButtonColors
 import com.example.ui.theme.VelonTokens
 
 @Composable
@@ -194,7 +197,7 @@ fun ProgressTrackerScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
             contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -218,8 +221,7 @@ fun ProgressTrackerScreen(
                     )
                     Surface(
                         shape = CircleShape,
-                        color = c.surfaceContainer,
-                        border = BorderStroke(1.dp, c.outlineVariant),
+                        color = c.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier.padding(4.dp),
@@ -230,8 +232,15 @@ fun ProgressTrackerScreen(
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
+                                        .then(
+                                            if (active) Modifier.velonElevation(
+                                                VelonTokens.radii.pillShape,
+                                                elevation = VelonTokens.components.segmented.activeElevation,
+                                            )
+                                            else Modifier,
+                                        )
                                         .clip(CircleShape)
-                                        .background(if (active) c.primaryContainer else Color.Transparent)
+                                        .background(if (active) c.surfaceContainer else Color.Transparent)
                                         .clickable { timeframe = range }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                         .testTag("range_tab_$range"),
@@ -239,8 +248,10 @@ fun ProgressTrackerScreen(
                                 ) {
                                     Text(
                                         text = range,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                        ),
+                                        color = if (active) c.primary else c.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -276,8 +287,8 @@ fun ProgressTrackerScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("WEEKLY GOAL", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                                Text("Main only", style = MaterialTheme.typography.labelSmall, color = c.volt)
+                                Text("Weekly goal", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                Text("Main only", style = MaterialTheme.typography.labelSmall, color = c.primary)
                             }
                             Row(
                                 verticalAlignment = Alignment.Bottom,
@@ -285,7 +296,7 @@ fun ProgressTrackerScreen(
                             ) {
                                 Text(
                                     text = "${state.prefs.weeklySessionsDone}",
-                                    style = VelonMono.heroMobile,
+                                    style = VelonTokens.mono.heroMobile,
                                     color = c.primary,
                                     modifier = Modifier.testTag("progress_weekly_done_text"),
                                 )
@@ -300,9 +311,9 @@ fun ProgressTrackerScreen(
                                 progress = { weeklyGoalProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(8.dp)
+                                    .height(6.dp)
                                     .clip(CircleShape),
-                                color = c.primaryContainer,
+                                color = c.primary,
                                 trackColor = c.surfaceContainerHigh,
                             )
                             }
@@ -344,9 +355,9 @@ fun ProgressTrackerScreen(
                                     Box(
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
-                                            .size(28.dp)
+                                            .size(30.dp)
                                             .clip(CircleShape)
-                                            .background(c.primaryContainer)
+                                            .background(c.primary)
                                             .clickable { onAdjustWeeklyGoal(1) }
                                             .testTag("progress_goal_inc_btn"),
                                         contentAlignment = Alignment.Center,
@@ -354,7 +365,7 @@ fun ProgressTrackerScreen(
                                         Icon(
                                             imageVector = Icons.Filled.Add,
                                             contentDescription = "Manually add one main session to weekly progress",
-                                            tint = c.onPrimaryContainer,
+                                            tint = c.onPrimary,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }
@@ -376,14 +387,14 @@ fun ProgressTrackerScreen(
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("ACTIVE TIME", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                Text("Active time", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                                 Row(
                                     verticalAlignment = Alignment.Bottom,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Text(
                                         text = "$activeMinutesDisplay",
-                                        style = VelonMono.heroMobile,
+                                        style = VelonTokens.mono.heroMobile,
                                         color = c.onSurface,
                                     )
                                     Text(
@@ -413,14 +424,14 @@ fun ProgressTrackerScreen(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                             contentDescription = null,
-                                            tint = c.secondary,
+                                            tint = c.success,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
                                     Text(
                                         text = activeTimeDelta,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (showPositiveTrendIcon) c.secondary else c.onSurfaceVariant,
+                                        color = if (showPositiveTrendIcon) c.success else c.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -494,11 +505,8 @@ fun ProgressTrackerScreen(
                                     Button(
                                         onClick = onBuildWorkout,
                                         shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = c.primaryContainer,
-                                            contentColor = c.onPrimaryContainer,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        colors = velonPrimaryButtonColors(),
+                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                                         modifier = Modifier.testTag("progress_build_workout_btn"),
                                     ) {
                                         Icon(
@@ -509,24 +517,20 @@ fun ProgressTrackerScreen(
                                                 .size(16.dp),
                                         )
                                         Text(
-                                            text = "Build Workout",
+                                            text = "Build workout",
                                             style = MaterialTheme.typography.labelLarge,
                                             maxLines = 1,
                                         )
                                     }
-                                    OutlinedButton(
+                                    Button(
                                         onClick = onCreateRoutine,
                                         shape = CircleShape,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = c.surfaceContainerHigh,
-                                            contentColor = c.onSurface,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        colors = velonTonalButtonColors(),
+                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                                         modifier = Modifier.testTag("progress_new_routine_btn"),
                                     ) {
                                         Text(
-                                            text = "New Routine",
+                                            text = "New routine",
                                             style = MaterialTheme.typography.labelLarge,
                                             maxLines = 1,
                                         )
@@ -551,17 +555,16 @@ fun ProgressTrackerScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "RECENT SESSIONS",
+                                    text = "Recent sessions",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = c.secondary,
+                                    color = c.primary,
                                 )
                                 recentLogs.forEach { log ->
                                     val mins = (log.durationSec / 60).coerceAtLeast(1)
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = c.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = c.background,
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -588,7 +591,7 @@ fun ProgressTrackerScreen(
                                             }
                                             Text(
                                                 text = if (log.isManualEntry || log.durationSec <= 0) "+1" else "$mins min",
-                                                style = VelonMono.md,
+                                                style = VelonTokens.mono.md,
                                                 color = if (log.countedForGoal) c.primary else c.onSurfaceVariant,
                                             )
                                         }
@@ -622,9 +625,9 @@ fun ProgressTrackerScreen(
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "TIME PROGRESSION",
+                                            text = "Time progression",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = c.secondary,
+                                            color = c.primary,
                                         )
                                         Text(
                                             text = activeTimedEx,
@@ -632,17 +635,17 @@ fun ProgressTrackerScreen(
                                             color = c.onSurface,
                                         )
                                     }
-                                    Surface(shape = CircleShape, color = c.secondaryContainer) {
+                                    Surface(shape = CircleShape, color = c.primaryContainer) {
                                         val badgeText = when {
-                                            timedEntries.size < 2 -> "LOGGED"
+                                            timedEntries.size < 2 -> "Logged"
                                             delta > 0 -> "+${delta}s (+$pct%)"
                                             delta < 0 -> "${delta}s ($pct%)"
                                             else -> "${lastVal}s"
                                         }
                                         Text(
                                             text = badgeText,
-                                            style = VelonMono.md,
-                                            color = c.onSecondaryContainer,
+                                            style = VelonTokens.mono.md,
+                                            color = c.onPrimaryContainer,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }
@@ -664,14 +667,13 @@ fun ProgressTrackerScreen(
                                             .clickable { selectedTimedEx = exName }
                                             .testTag("timed_pill_$exName"),
                                         shape = CircleShape,
-                                        color = if (active) c.primaryContainer else c.surfaceContainerLow,
-                                        border = if (active) null else BorderStroke(1.dp, c.outlineVariant),
+                                        color = if (active) c.primary else c.surfaceContainerHigh,
                                     ) {
                                         Text(
                                             text = exName,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            color = if (active) c.onPrimary else c.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                             maxLines = 1,
                                         )
                                     }
@@ -681,36 +683,48 @@ fun ProgressTrackerScreen(
                             // Comparison Strip
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = c.surfaceContainerLow,
-                                border = BorderStroke(1.dp, c.outlineVariant),
+                                shape = RoundedCornerShape(18.dp),
+                                color = c.background,
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column {
-                                        Text("INITIAL", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                                        Text("${firstVal}s", style = VelonMono.md, color = c.onSurface)
+                                        Text("Initial", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                        Text("${firstVal}s", style = VelonTokens.mono.md, color = c.onSurface)
                                     }
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                         contentDescription = null,
-                                        tint = c.volt,
+                                        tint = c.primary,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Column {
-                                        Text("CURRENT", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                                        Text("${lastVal}s", style = VelonMono.md, color = c.volt)
+                                        Text("Current", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                        Text("${lastVal}s", style = VelonTokens.mono.md, color = c.primary)
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
-                                        Text("TARGET GOAL", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                                        Text(
-                                            text = "${goalVal}s${if (lastVal >= goalVal) " ✓" else ""}",
-                                            style = VelonMono.md,
-                                            color = c.secondary,
-                                        )
+                                        Text("Target goal", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(
+                                                text = "${goalVal}s",
+                                                style = VelonTokens.mono.md,
+                                                color = if (lastVal >= goalVal) c.success else c.secondary,
+                                            )
+                                            if (lastVal >= goalVal) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = "Goal reached",
+                                                    tint = c.success,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -748,7 +762,7 @@ fun ProgressTrackerScreen(
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "REP PROGRESSION · STRENGTH",
+                                            text = "Rep progression · Strength",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = c.tertiary,
                                         )
@@ -760,14 +774,14 @@ fun ProgressTrackerScreen(
                                     }
                                     Surface(shape = CircleShape, color = c.tertiaryContainer) {
                                         val repBadgeText = when {
-                                            repEntries.size < 2 -> "LOGGED"
+                                            repEntries.size < 2 -> "Logged"
                                             repDelta > 0 -> "+$repDelta reps (+$repPct%)"
                                             repDelta < 0 -> "$repDelta reps ($repPct%)"
                                             else -> "$lastReps reps"
                                         }
                                         Text(
                                             text = repBadgeText,
-                                            style = VelonMono.md,
+                                            style = VelonTokens.mono.md,
                                             color = c.onTertiaryContainer,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
@@ -789,13 +803,12 @@ fun ProgressTrackerScreen(
                                             .clickable { selectedRepEx = exName }
                                             .testTag("rep_pill_$exName"),
                                         shape = CircleShape,
-                                        color = if (active) c.primaryContainer else c.surfaceContainerLow,
-                                        border = if (active) null else BorderStroke(1.dp, c.outlineVariant),
+                                        color = if (active) c.primary else c.surfaceContainerHigh,
                                     ) {
                                         Text(
                                             text = exName,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                            color = if (active) c.onPrimary else c.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         )
                                     }
@@ -828,15 +841,15 @@ fun ProgressTrackerScreen(
                                     ) {
                                         Text(
                                             text = entry.barLabel.ifBlank { "${entry.value}" },
-                                            style = VelonMono.sm,
-                                            color = if (isLast) c.volt else c.onSurfaceVariant,
+                                            style = VelonTokens.mono.sm,
+                                            color = if (isLast) c.primary else c.onSurfaceVariant,
                                         )
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(barHeight)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(barColors.getOrElse(idx) { c.primaryContainer }),
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (isLast) c.primary else barColors.getOrElse(idx) { c.primaryContainer }),
                                         )
                                         Text(
                                             text = entry.weekLabel,
@@ -856,23 +869,37 @@ fun ProgressTrackerScreen(
                             }
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                color = c.surfaceContainerLow,
+                                shape = RoundedCornerShape(18.dp),
+                                color = c.background,
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         text = "Session volume: ${lastReps * lastSets} reps",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = c.onSurfaceVariant,
                                     )
-                                    Text(
-                                        text = "Goal: ${lastSets}×$targetReps${if (lastReps >= targetReps) " ✓" else ""}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.secondary,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "Goal: ${lastSets}×$targetReps",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (lastReps >= targetReps) c.success else c.secondary,
+                                        )
+                                        if (lastReps >= targetReps) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = "Goal reached",
+                                                tint = c.success,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -914,7 +941,7 @@ fun ProgressTrackerScreen(
                                     }
                                     Text(
                                         text = "${featuredSolo.loggedCount} / ${featuredSolo.weeklyGoal}",
-                                        style = VelonMono.md,
+                                        style = VelonTokens.mono.md,
                                         color = c.tertiary,
                                     )
                                 }
@@ -954,19 +981,19 @@ fun ProgressTrackerScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "DAILY CONSTRAINTS",
+                                        text = "Daily constraints",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = c.secondary,
+                                        color = c.primary,
                                     )
                                     Text(
-                                        text = "7-Day Adherence",
+                                        text = "7-day adherence",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = c.onSurface,
                                     )
                                 }
                                 Text(
                                     text = "$overallAdherencePct%",
-                                    style = VelonMono.md,
+                                    style = VelonTokens.mono.md,
                                     color = c.primary,
                                 )
                             }
@@ -993,9 +1020,8 @@ fun ProgressTrackerScreen(
 
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = c.background,
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(12.dp),
@@ -1020,7 +1046,7 @@ fun ProgressTrackerScreen(
                                             }
                                             Text(
                                                 text = if (note.type == "yesno") "$noteLogged / 7 Yes" else "$noteLogged / $noteTarget",
-                                                style = VelonMono.md,
+                                                style = VelonTokens.mono.md,
                                                 color = if (note.type == "yesno") c.tertiary else c.primary,
                                             )
                                         }
@@ -1061,7 +1087,7 @@ fun ProgressTrackerScreen(
                                                 .fillMaxWidth()
                                                 .height(6.dp)
                                                 .clip(CircleShape),
-                                            color = if (note.type == "yesno") c.tertiary else c.primaryContainer,
+                                            color = if (note.type == "yesno") c.tertiary else c.primary,
                                             trackColor = c.surfaceContainerHigh,
                                         )
                                     }
@@ -1089,9 +1115,9 @@ fun ProgressTrackerScreen(
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "ROUTINE MILESTONE",
+                                            text = "Routine milestone",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = c.secondary,
+                                            color = c.primary,
                                         )
                                         Text(
                                             text = currentRoutine.name,
@@ -1107,16 +1133,15 @@ fun ProgressTrackerScreen(
                                     Icon(
                                         imageVector = Icons.Filled.WorkspacePremium,
                                         contentDescription = null,
-                                        tint = c.volt,
+                                        tint = c.primary,
                                         modifier = Modifier.size(26.dp),
                                     )
                                 }
 
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = c.background,
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1128,7 +1153,7 @@ fun ProgressTrackerScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text(
-                                                text = "Enable End Date",
+                                                text = "Enable end date",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = c.onSurface,
                                             )
@@ -1137,10 +1162,7 @@ fun ProgressTrackerScreen(
                                                 onCheckedChange = { enabled ->
                                                     onUpdateRoutine(currentRoutine.copy(endDateEnabled = enabled))
                                                 },
-                                                colors = SwitchDefaults.colors(
-                                                    checkedThumbColor = c.onPrimaryContainer,
-                                                    checkedTrackColor = c.primaryContainer,
-                                                ),
+                                                colors = velonSwitchColors(),
                                                 modifier = Modifier.testTag("end_date_toggle"),
                                             )
                                         }
@@ -1157,13 +1179,13 @@ fun ProgressTrackerScreen(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
                                                     Text(
-                                                        text = "Target End Date",
+                                                        text = "Target end date",
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = c.onSurfaceVariant,
                                                     )
                                                     Text(
                                                         text = currentRoutine.endDateIso,
-                                                        style = VelonMono.md,
+                                                        style = VelonTokens.mono.md,
                                                         color = c.primary,
                                                     )
                                                 }
@@ -1178,19 +1200,14 @@ fun ProgressTrackerScreen(
                                         completedConfirmShown = true
                                     },
                                     enabled = !completedConfirmShown,
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = c.primaryContainer,
-                                        contentColor = c.onPrimaryContainer,
-                                        disabledContainerColor = c.surfaceContainerHigh,
-                                        disabledContentColor = c.onSurfaceVariant,
-                                    ),
+                                    shape = VelonTokens.components.button.shape,
+                                    colors = velonPrimaryButtonColors(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("complete_routine_btn"),
                                 ) {
                                     Text(
-                                        text = if (completedConfirmShown) "Completed ✓" else "Complete Routine",
+                                        text = if (completedConfirmShown) "Completed" else "Complete routine",
                                         style = MaterialTheme.typography.labelLarge,
                                         modifier = Modifier.padding(vertical = 4.dp),
                                     )
@@ -1199,7 +1216,7 @@ fun ProgressTrackerScreen(
                                 AnimatedVisibility(visible = completedConfirmShown) {
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(18.dp),
                                         color = c.secondaryContainer,
                                     ) {
                                         Row(
@@ -1208,12 +1225,12 @@ fun ProgressTrackerScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text(
-                                                text = "Moved to Treasure Vault!",
+                                                text = "Moved to Treasure vault",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = c.onSecondaryContainer,
                                             )
                                             Text(
-                                                text = "View Vault",
+                                                text = "View vault",
                                                 style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline),
                                                 color = c.onSecondaryContainer,
                                                 modifier = Modifier
@@ -1243,7 +1260,7 @@ fun ProgressTrackerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "ROUTINE MILESTONE",
+                                        text = "Routine milestone",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.onSurfaceVariant,
                                     )
@@ -1339,16 +1356,16 @@ private fun TimedProgressionChart(entries: List<ProgressEntryEntity>) {
             }
             drawPath(
                 path = path,
-                color = c.volt,
+                color = c.primary,
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
 
             points.forEachIndexed { idx, pt ->
                 if (idx == points.lastIndex) {
-                    drawCircle(color = c.volt, radius = 6.dp.toPx(), center = pt)
+                    drawCircle(color = c.primary, radius = 6.dp.toPx(), center = pt)
                 } else {
                     drawCircle(color = c.surfaceContainerHigh, radius = 5.dp.toPx(), center = pt)
-                    drawCircle(color = c.volt, radius = 5.dp.toPx(), center = pt, style = Stroke(width = 2.dp.toPx()))
+                    drawCircle(color = c.primary, radius = 5.dp.toPx(), center = pt, style = Stroke(width = 2.dp.toPx()))
                 }
             }
         }
@@ -1360,8 +1377,8 @@ private fun TimedProgressionChart(entries: List<ProgressEntryEntity>) {
             entries.forEachIndexed { idx, e ->
                 Text(
                     text = e.weekLabel,
-                    style = VelonMono.sm,
-                    color = if (idx == entries.lastIndex) c.volt else c.onSurfaceVariant,
+                    style = VelonTokens.mono.sm,
+                    color = if (idx == entries.lastIndex) c.primary else c.onSurfaceVariant,
                 )
             }
         }

@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import com.example.data.TrackedValueEntity
 import com.example.data.TrackedValueEntryEntity
 import com.example.reminders.VelonReminderScheduler
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -150,24 +147,21 @@ fun TrackYourValuesCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = "CUSTOM TRACKING",
+                        text = "Custom tracking",
                         style = MaterialTheme.typography.labelSmall,
-                        color = c.secondary,
+                        color = c.onSurfaceVariant,
                     )
                     Text(
-                        text = "Track Your Values",
+                        text = "My trackers",
                         style = MaterialTheme.typography.titleLarge,
                         color = c.onSurface,
                     )
                 }
                 Button(
                     onClick = { showCreateDialog = true },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonPrimaryButtonColors(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("add_tracked_value_btn"),
@@ -178,8 +172,8 @@ fun TrackYourValuesCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Add Value",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        text = "Add value",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
@@ -188,9 +182,8 @@ fun TrackYourValuesCard(
             if (trackedValues.isEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = c.surfaceContainerLow,
-                    border = BorderStroke(1.dp, c.outlineVariant),
+                    shape = VelonTokens.radii.innerShape,
+                    color = c.background,
                 ) {
                     Column(
                         modifier = Modifier
@@ -299,7 +292,8 @@ fun TrackYourValuesCard(
     pendingDeleteValue?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteValue = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
                     text = "Delete \"${target.name}\"?",
@@ -320,11 +314,8 @@ fun TrackYourValuesCard(
                         onDeleteValue(target.id)
                         pendingDeleteValue = null
                     },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_tracked_value_btn"),
                 ) {
                     Text("Delete")
@@ -363,17 +354,18 @@ private fun TrackedValueItemCard(
             "No entries yet · Log whenever you want"
         visibleEntries.size == 1 ->
             "1 entry · ${VelonReminderScheduler.formatIsoShort(visibleEntries.first().dateIso)}"
+        first != null && latest != null ->
+            "${visibleEntries.size} entries · ${VelonReminderScheduler.formatIsoShort(first.dateIso)} – ${VelonReminderScheduler.formatIsoShort(latest.dateIso)}"
         else ->
-            "${visibleEntries.size} entries · ${VelonReminderScheduler.formatIsoShort(first!!.dateIso)} – ${VelonReminderScheduler.formatIsoShort(latest!!.dateIso)}"
+            "${visibleEntries.size} entries"
     }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("tracked_value_item_${value.id}"),
-        shape = RoundedCornerShape(14.dp),
-        color = c.surfaceContainerLow,
-        border = BorderStroke(1.dp, c.outlineVariant),
+        shape = VelonTokens.radii.innerShape,
+        color = c.background,
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -420,7 +412,7 @@ private fun TrackedValueItemCard(
                             .clickable(onClick = onLogClick)
                             .testTag("log_tracked_value_btn_${value.id}"),
                         shape = CircleShape,
-                        color = c.primaryContainer,
+                        color = c.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -430,13 +422,13 @@ private fun TrackedValueItemCard(
                             Icon(
                                 imageVector = Icons.Filled.Add,
                                 contentDescription = "Log ${value.name}",
-                                tint = c.onPrimaryContainer,
+                                tint = c.primary,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
                                 text = "Log",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = c.onPrimaryContainer,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = c.primary,
                             )
                         }
                     }
@@ -454,7 +446,7 @@ private fun TrackedValueItemCard(
             if (visibleEntries.isNotEmpty() && first != null && latest != null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = VelonTokens.radii.mdShape,
                     color = c.surfaceContainer,
                 ) {
                     Row(
@@ -465,33 +457,33 @@ private fun TrackedValueItemCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text("FIRST", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                            Text("First", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                             Text(
                                 text = formatValueWithUnit(first.numericValue, value.unit),
-                                style = VelonMono.md,
+                                style = VelonTokens.mono.md,
                                 color = c.onSurface,
                             )
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = c.volt,
+                            tint = c.primary,
                             modifier = Modifier.size(16.dp),
                         )
                         Column {
-                            Text("LATEST", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                            Text("Latest", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                             Text(
                                 text = formatValueWithUnit(latest.numericValue, value.unit),
-                                style = VelonMono.md,
-                                color = c.volt,
+                                style = VelonTokens.mono.md,
+                                color = c.primary,
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("CHANGE", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                            Text("Change", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                             Text(
                                 text = if (visibleEntries.size < 2) "Logged" else formatDeltaBadge(first.numericValue, latest.numericValue, value.unit),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = c.secondary,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = c.success,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -538,7 +530,7 @@ private fun TrackedValueItemCard(
                     if (visibleEntries.isNotEmpty()) {
                         HorizontalDivider(color = c.outlineVariant)
                         Text(
-                            text = "RECENT ENTRIES",
+                            text = "Recent entries",
                             style = MaterialTheme.typography.labelSmall,
                             color = c.onSurfaceVariant,
                         )
@@ -546,7 +538,7 @@ private fun TrackedValueItemCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(VelonTokens.radii.xsShape)
                                     .background(c.surfaceContainer)
                                     .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -558,7 +550,7 @@ private fun TrackedValueItemCard(
                                 ) {
                                     Text(
                                         text = formatValueWithUnit(entry.numericValue, value.unit),
-                                        style = VelonMono.md,
+                                        style = VelonTokens.mono.md,
                                         color = c.onSurface,
                                     )
                                     Text(
@@ -688,16 +680,16 @@ private fun TrackedValueTrendChart(entries: List<TrackedValueEntryEntity>) {
             }
             drawPath(
                 path = path,
-                color = c.volt,
+                color = c.primary,
                 style = Stroke(width = 2.75.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
 
             points.forEachIndexed { idx, pt ->
                 if (idx == points.lastIndex) {
-                    drawCircle(color = c.volt, radius = 5.5.dp.toPx(), center = pt)
+                    drawCircle(color = c.primary, radius = 5.5.dp.toPx(), center = pt)
                 } else {
                     drawCircle(color = c.surfaceContainerLow, radius = 4.5.dp.toPx(), center = pt)
-                    drawCircle(color = c.volt, radius = 4.5.dp.toPx(), center = pt, style = Stroke(width = 2.dp.toPx()))
+                    drawCircle(color = c.primary, radius = 4.5.dp.toPx(), center = pt, style = Stroke(width = 2.dp.toPx()))
                 }
             }
         }
@@ -711,25 +703,25 @@ private fun TrackedValueTrendChart(entries: List<TrackedValueEntryEntity>) {
                 entries.forEachIndexed { idx, e ->
                     Text(
                         text = VelonReminderScheduler.formatIsoShort(e.dateIso),
-                        style = VelonMono.sm,
-                        color = if (idx == entries.lastIndex) c.volt else c.onSurfaceVariant,
+                        style = VelonTokens.mono.sm,
+                        color = if (idx == entries.lastIndex) c.primary else c.onSurfaceVariant,
                     )
                 }
             } else {
                 Text(
                     text = VelonReminderScheduler.formatIsoShort(entries.first().dateIso),
-                    style = VelonMono.sm,
+                    style = VelonTokens.mono.sm,
                     color = c.onSurfaceVariant,
                 )
                 Text(
                     text = VelonReminderScheduler.formatIsoShort(entries[entries.size / 2].dateIso),
-                    style = VelonMono.sm,
+                    style = VelonTokens.mono.sm,
                     color = c.onSurfaceVariant,
                 )
                 Text(
                     text = VelonReminderScheduler.formatIsoShort(entries.last().dateIso),
-                    style = VelonMono.sm,
-                    color = c.volt,
+                    style = VelonTokens.mono.sm,
+                    color = c.primary,
                 )
             }
         }
@@ -748,22 +740,16 @@ private fun TrackedValueEditorDialog(
     val c = VelonTokens.colors
     var name by remember { mutableStateOf(initialName) }
     var unit by remember { mutableStateOf(initialUnit) }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = c.volt,
-        unfocusedBorderColor = c.outlineVariant,
-        focusedContainerColor = c.surfaceContainerLow,
-        unfocusedContainerColor = c.surfaceContainerLow,
-        focusedTextColor = c.onSurface,
-        unfocusedTextColor = c.onSurface,
-    )
+    val fieldColors = velonInputColors()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.surfaceContainer,
+        shape = velonDialogShape(),
+        containerColor = velonDialogContainerColor(),
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                 color = c.onSurface,
             )
         },
@@ -775,7 +761,7 @@ private fun TrackedValueEditorDialog(
                     label = { Text("Name") },
                     placeholder = { Text("e.g. Push-ups, Body Weight") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = VelonTokens.components.input.shape,
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -787,7 +773,7 @@ private fun TrackedValueEditorDialog(
                     label = { Text("Unit (optional)") },
                     placeholder = { Text("e.g. reps, kg, min, km") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = VelonTokens.components.input.shape,
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -799,11 +785,8 @@ private fun TrackedValueEditorDialog(
             Button(
                 onClick = { onConfirm(name.trim(), unit.trim()) },
                 enabled = name.trim().isNotEmpty(),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primaryContainer,
-                    contentColor = c.onPrimaryContainer,
-                ),
+                shape = VelonTokens.components.button.shape,
+                colors = velonPrimaryButtonColors(),
                 modifier = Modifier.testTag("save_tracked_value_btn"),
             ) {
                 Text(confirmLabel)
@@ -830,28 +813,22 @@ private fun LogTrackedValueDialog(
     var showDatePicker by remember { mutableStateOf(false) }
 
     val parsed = numberText.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = c.volt,
-        unfocusedBorderColor = c.outlineVariant,
-        focusedContainerColor = c.surfaceContainerLow,
-        unfocusedContainerColor = c.surfaceContainerLow,
-        focusedTextColor = c.onSurface,
-        unfocusedTextColor = c.onSurface,
-    )
+    val fieldColors = velonInputColors()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.surfaceContainer,
+        shape = velonDialogShape(),
+        containerColor = velonDialogContainerColor(),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "LOG VALUE",
+                    text = "Log value",
                     style = MaterialTheme.typography.labelSmall,
-                    color = c.secondary,
+                    color = c.onSurfaceVariant,
                 )
                 Text(
                     text = value.name,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                     color = c.onSurface,
                 )
             }
@@ -872,7 +849,7 @@ private fun LogTrackedValueDialog(
                     placeholder = { Text("Enter a number") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = VelonTokens.components.input.shape,
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -883,12 +860,11 @@ private fun LogTrackedValueDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(VelonTokens.components.input.shape)
                         .clickable { showDatePicker = true }
                         .testTag("tracked_entry_date_btn"),
-                    shape = RoundedCornerShape(12.dp),
-                    color = c.surfaceContainerLow,
-                    border = BorderStroke(1.dp, c.outlineVariant),
+                    shape = VelonTokens.components.input.shape,
+                    color = c.background,
                 ) {
                     Row(
                         modifier = Modifier
@@ -915,7 +891,7 @@ private fun LogTrackedValueDialog(
                         }
                         Text(
                             text = if (dateIso == VelonReminderScheduler.todayIso()) "Today · ${VelonReminderScheduler.formatIsoShort(dateIso)}" else VelonReminderScheduler.formatIsoShort(dateIso),
-                            style = VelonMono.md,
+                            style = VelonTokens.mono.md,
                             color = c.primary,
                         )
                     }
@@ -927,7 +903,7 @@ private fun LogTrackedValueDialog(
                     label = { Text("Note (optional)") },
                     placeholder = { Text("e.g. Morning set, felt strong") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = VelonTokens.components.input.shape,
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -941,11 +917,8 @@ private fun LogTrackedValueDialog(
                     if (parsed != null) onConfirm(parsed, dateIso, noteText.trim())
                 },
                 enabled = parsed != null,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primaryContainer,
-                    contentColor = c.onPrimaryContainer,
-                ),
+                shape = VelonTokens.components.button.shape,
+                colors = velonPrimaryButtonColors(),
                 modifier = Modifier.testTag("save_tracked_entry_btn"),
             ) {
                 Text("Save")

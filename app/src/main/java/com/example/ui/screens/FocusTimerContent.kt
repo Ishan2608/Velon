@@ -6,8 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,10 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -79,13 +73,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audio.SoloAudioState
 import com.example.ui.FocusTimerState
+import com.example.ui.components.StylizedTimerRing
 import com.example.ui.components.VelonCard
-import com.example.ui.theme.SourceCodeProFontFamily
-import com.example.ui.theme.VelonMono
+import com.example.ui.components.velonDialogContainerColor
+import com.example.ui.components.velonDialogShape
+import com.example.ui.components.velonInputColors
+import com.example.ui.components.velonTonalButtonColors
 import com.example.ui.theme.VelonTokens
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private data class TimerPreset(
     val label: String,
@@ -140,9 +134,8 @@ internal fun FocusTimerDialHero(
     val sweepColor = when {
         timer.isFinished -> c.success
         timer.isRunning -> c.primary
-        else -> c.secondary
+        else -> c.prepare
     }
-    val glowColor = sweepColor.copy(alpha = if (timer.isRunning || timer.isFinished) 0.14f else 0.05f)
 
     Box(
         modifier = modifier
@@ -150,139 +143,24 @@ internal fun FocusTimerDialHero(
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .widthIn(max = 310.dp)
-                .aspectRatio(1f),
-            contentAlignment = Alignment.Center,
-        ) {
-            val trackColor = c.surfaceContainerHigh
-            val tickColor = c.outlineVariant.copy(alpha = 0.5f)
-            val activeTickColor = sweepColor.copy(alpha = 0.75f)
-
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeW = 10.dp.toPx()
-                val outerPad = 14.dp.toPx()
-                val diameter = size.minDimension - outerPad * 2f
-                val topLeft = Offset(
-                    (size.width - diameter) / 2f,
-                    (size.height - diameter) / 2f,
-                )
-                val arcSize = Size(diameter, diameter)
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = diameter / 2f
-
-                drawCircle(
-                    color = glowColor,
-                    radius = radius - strokeW * 1.4f,
-                    center = center,
-                )
-
-                val innerTickBase = radius - strokeW - 10.dp.toPx()
-                for (i in 0 until 60) {
-                    val angleDeg = -90f + i * 6f
-                    val rad = angleDeg * (PI / 180.0)
-                    val isMajor = i % 5 == 0
-                    val tickLen = if (isMajor) 8.dp.toPx() else 4.dp.toPx()
-                    val lit = i / 60f <= progress && !timer.isFinished
-                    val start = Offset(
-                        center.x + cos(rad).toFloat() * (innerTickBase - tickLen),
-                        center.y + sin(rad).toFloat() * (innerTickBase - tickLen),
-                    )
-                    val end = Offset(
-                        center.x + cos(rad).toFloat() * innerTickBase,
-                        center.y + sin(rad).toFloat() * innerTickBase,
-                    )
-                    drawLine(
-                        color = if (lit) activeTickColor else tickColor,
-                        start = start,
-                        end = end,
-                        strokeWidth = if (isMajor) 2.2.dp.toPx() else 1.2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                }
-
-                drawArc(
-                    color = trackColor,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeW),
-                )
-
-                if (progress > 0f) {
-                    drawArc(
-                        color = sweepColor,
-                        startAngle = -90f,
-                        sweepAngle = progress * 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                    )
-                }
-
-                val markerRad = (-90f + progress * 360f) * (PI / 180.0)
-                val markerCenter = Offset(
-                    center.x + cos(markerRad).toFloat() * radius,
-                    center.y + sin(markerRad).toFloat() * radius,
-                )
-                drawCircle(
-                    color = sweepColor,
-                    radius = 7.dp.toPx(),
-                    center = markerCenter,
-                )
-                drawCircle(
-                    color = c.background,
-                    radius = 3.dp.toPx(),
-                    center = markerCenter,
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = if (timer.isFinished) "COMPLETE" else "TIMER",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = SourceCodeProFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp,
-                    ),
-                    color = if (timer.isFinished) c.success else c.secondary,
-                )
-                Text(
-                    text = formatCountdown(remainingMs),
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontFamily = SourceCodeProFontFamily,
-                        fontSize = if (remainingMs >= 3_600_000L) 38.sp else 52.sp,
-                        lineHeight = if (remainingMs >= 3_600_000L) 42.sp else 56.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1.5).sp,
-                    ),
-                    color = c.onSurface,
-                    modifier = Modifier.testTag("focus_countdown_readout"),
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = c.surfaceContainerHigh,
-                ) {
-                    Text(
-                        text = if (timer.isFinished) "Time's up" else "SET ${formatTargetLabel(targetMs)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = SourceCodeProFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = if (timer.isFinished) c.success else c.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
+        StylizedTimerRing(
+            diameter = 276.dp,
+            progress = progress,
+            remainingSeconds = ((remainingMs + 999L) / 1000L).toInt(),
+            phaseLabel = when {
+                timer.isFinished -> "Complete"
+                timer.isRunning -> "Timer"
+                timer.elapsedBeforePauseMs > 0L -> "Paused"
+                else -> "Timer"
+            },
+            ringSublabel = if (timer.isFinished) "Time's up" else "Set ${formatTargetLabel(targetMs)}",
+            phaseColor = sweepColor,
+            phaseBadgeColor = if (timer.isFinished) c.success else c.onSurfaceVariant,
+            isPreparePhase = false,
+            isPaused = !timer.isRunning && !timer.isFinished && timer.elapsedBeforePauseMs > 0L,
+            overrideCenterText = formatCountdown(remainingMs),
+            testTag = "focus_countdown_readout",
+        )
     }
 }
 
@@ -311,8 +189,7 @@ internal fun FocusTimerPresetRow(
             val selected = preset.seconds == currentSec
             Surface(
                 shape = CircleShape,
-                color = if (selected) c.primaryContainer else c.surfaceContainerHigh,
-                border = if (selected) BorderStroke(1.dp, c.primary.copy(alpha = 0.5f)) else null,
+                color = if (selected) c.primary else c.surfaceContainerHigh,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(CircleShape)
@@ -324,10 +201,10 @@ internal fun FocusTimerPresetRow(
             ) {
                 Text(
                     text = preset.label,
-                    style = VelonMono.sm.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                    style = VelonTokens.mono.sm.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
                     color = when {
                         !enabled -> c.onSurfaceVariant.copy(alpha = 0.4f)
-                        selected -> c.onPrimaryContainer
+                        selected -> c.onPrimary
                         else -> c.onSurface
                     },
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -338,8 +215,7 @@ internal fun FocusTimerPresetRow(
         val customSelected = !matchesPreset
         Surface(
             shape = CircleShape,
-            color = if (customSelected) c.primaryContainer else c.surfaceContainerHigh,
-            border = if (customSelected) BorderStroke(1.dp, c.primary.copy(alpha = 0.5f)) else null,
+            color = if (customSelected) c.primary else c.surfaceContainerHigh,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
@@ -359,7 +235,7 @@ internal fun FocusTimerPresetRow(
                     contentDescription = "Custom duration",
                     tint = when {
                         !enabled -> c.onSurfaceVariant.copy(alpha = 0.4f)
-                        customSelected -> c.onPrimaryContainer
+                        customSelected -> c.onPrimary
                         else -> c.onSurface
                     },
                     modifier = Modifier.size(15.dp),
@@ -367,11 +243,11 @@ internal fun FocusTimerPresetRow(
                 Text(
                     text = if (customSelected) formatTargetLabel(selectedDurationMs) else "Custom",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (customSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (customSelected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                     color = when {
                         !enabled -> c.onSurfaceVariant.copy(alpha = 0.4f)
-                        customSelected -> c.onPrimaryContainer
+                        customSelected -> c.onPrimary
                         else -> c.onSurface
                     },
                 )
@@ -397,13 +273,13 @@ internal fun FocusTimerControls(
     val canSave = !timer.isRunning && (timer.isFinished || elapsedMs >= 1000L)
 
     val playBtnColor by animateColorAsState(
-        targetValue = if (timer.isRunning) c.secondaryContainer else c.primaryContainer,
-        animationSpec = tween(180),
+        targetValue = if (timer.isRunning) c.surfaceContainerHigh else c.primary,
+        animationSpec = tween(220),
         label = "timer_play_btn_bg",
     )
     val playBtnContent by animateColorAsState(
-        targetValue = if (timer.isRunning) c.onSecondaryContainer else c.onPrimaryContainer,
-        animationSpec = tween(180),
+        targetValue = if (timer.isRunning) c.primary else c.onPrimary,
+        animationSpec = tween(220),
         label = "timer_play_btn_fg",
     )
 
@@ -509,7 +385,7 @@ internal fun FocusTimerControls(
                 ) {
                     Text(
                         text = "+1m",
-                        style = VelonMono.sm.copy(fontWeight = FontWeight.Bold),
+                        style = VelonTokens.mono.sm.copy(fontWeight = FontWeight.Bold),
                         color = c.onSurface,
                     )
                 }
@@ -527,12 +403,9 @@ internal fun FocusTimerControls(
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onLogSession()
                 },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.secondaryContainer,
-                    contentColor = c.onSecondaryContainer,
-                ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                shape = CircleShape,
+                colors = velonTonalButtonColors(contentColor = c.primary),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
@@ -545,7 +418,7 @@ internal fun FocusTimerControls(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Save to Activity Log",
+                    text = "Save to activity log",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
@@ -578,7 +451,6 @@ internal fun FocusTimerMusicCard(
     }
 
     VelonCard(
-        containerColor = c.surfaceContainerLow,
         modifier = modifier.padding(horizontal = 20.dp),
     ) {
         Column(
@@ -634,7 +506,7 @@ internal fun FocusTimerMusicCard(
 
                 Surface(
                     shape = CircleShape,
-                    color = c.primaryContainer,
+                    color = c.primary,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(CircleShape)
@@ -645,20 +517,20 @@ internal fun FocusTimerMusicCard(
                         .testTag("timer_music_add_btn"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = "Add music tracks",
-                            tint = c.onPrimaryContainer,
+                            tint = c.onPrimary,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = "Add",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = c.onPrimaryContainer,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = c.onPrimary,
                         )
                     }
                 }
@@ -817,7 +689,7 @@ internal fun FocusTimerMusicCard(
                             ) {
                                 Text(
                                     text = "${idx + 1}.",
-                                    style = VelonMono.sm,
+                                    style = VelonTokens.mono.sm,
                                     color = if (isActive) c.primary else c.onSurfaceVariant,
                                 )
                                 Text(
@@ -940,11 +812,12 @@ internal fun FocusDurationPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.surfaceContainerHigh,
+        shape = velonDialogShape(),
+        containerColor = velonDialogContainerColor(),
         title = {
             Text(
-                text = "Set Timer Duration",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Set timer duration",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = c.onSurface,
             )
         },
@@ -960,7 +833,7 @@ internal fun FocusDurationPickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     DurationField(
-                        label = "HR",
+                        label = "Hr",
                         value = hoursText,
                         onValueChange = { raw ->
                             val clean = raw.filter { it.isDigit() }.take(2)
@@ -970,7 +843,7 @@ internal fun FocusDurationPickerDialog(
                         modifier = Modifier.weight(1f),
                     )
                     DurationField(
-                        label = "MIN",
+                        label = "Min",
                         value = minsText,
                         onValueChange = { raw ->
                             val clean = raw.filter { it.isDigit() }.take(2)
@@ -980,7 +853,7 @@ internal fun FocusDurationPickerDialog(
                         modifier = Modifier.weight(1f),
                     )
                     DurationField(
-                        label = "SEC",
+                        label = "Sec",
                         value = secsText,
                         onValueChange = { raw ->
                             val clean = raw.filter { it.isDigit() }.take(2)
@@ -998,7 +871,7 @@ internal fun FocusDurationPickerDialog(
                 ) {
                     Text(
                         text = if (totalSec > 0) "Duration: ${formatCountdown(totalSec * 1000L)}" else "Enter at least 1 second",
-                        style = VelonMono.md.copy(fontWeight = FontWeight.Bold),
+                        style = VelonTokens.mono.md.copy(fontWeight = FontWeight.Bold),
                         color = if (totalSec > 0) c.primary else c.error,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 10.dp),
@@ -1026,7 +899,7 @@ internal fun FocusDurationPickerDialog(
                         ) {
                             Text(
                                 text = label,
-                                style = VelonMono.sm,
+                                style = VelonTokens.mono.sm,
                                 color = c.onSurface,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 8.dp),
@@ -1069,15 +942,16 @@ private fun DurationField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-        placeholder = { Text("0", style = VelonMono.md) },
+        placeholder = { Text("0", style = VelonTokens.mono.md) },
         singleLine = true,
-        textStyle = VelonMono.md.copy(
+        textStyle = VelonTokens.mono.md.copy(
             fontSize = 20.sp,
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
         ),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(12.dp),
+        shape = VelonTokens.components.input.shape,
+        colors = velonInputColors(),
         modifier = modifier.testTag(testTag),
     )
 }

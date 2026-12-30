@@ -16,8 +16,7 @@ import kotlinx.coroutines.flow.map
 private val Context.velonDataStore: DataStore<Preferences> by preferencesDataStore(name = "velon_prefs")
 
 data class VelonPreferences(
-    val selectedThemeId: String = "soft_steel",
-    val isDarkMode: Boolean = true,
+    val isDarkMode: Boolean = false,
     val soundCuesEnabled: Boolean = true,
     val autoRotateEnabled: Boolean = true,
     val keepScreenAwakeEnabled: Boolean = true,
@@ -34,7 +33,6 @@ data class VelonPreferences(
 
 class PreferencesManager(private val context: Context) {
     private object Keys {
-        val THEME_ID = stringPreferencesKey("theme_id")
         val IS_DARK_MODE = booleanPreferencesKey("is_dark_mode")
         val SOUND_CUES = booleanPreferencesKey("sound_cues")
         val AUTO_ROTATE = booleanPreferencesKey("auto_rotate")
@@ -56,8 +54,7 @@ class PreferencesManager(private val context: Context) {
 
     val preferences: Flow<VelonPreferences> = context.velonDataStore.data.map { prefs ->
         VelonPreferences(
-            selectedThemeId = prefs[Keys.THEME_ID] ?: "soft_steel",
-            isDarkMode = prefs[Keys.IS_DARK_MODE] ?: true,
+            isDarkMode = prefs[Keys.IS_DARK_MODE] ?: false,
             soundCuesEnabled = prefs[Keys.SOUND_CUES] ?: true,
             autoRotateEnabled = prefs[Keys.AUTO_ROTATE] ?: true,
             keepScreenAwakeEnabled = prefs[Keys.KEEP_AWAKE] ?: true,
@@ -71,10 +68,6 @@ class PreferencesManager(private val context: Context) {
             focusTimerMusicTracksJson = prefs[Keys.FOCUS_TIMER_MUSIC_JSON] ?: "[]",
             focusTimerLoopMusic = prefs[Keys.FOCUS_TIMER_LOOP_MUSIC] ?: true,
         )
-    }
-
-    suspend fun setTheme(themeId: String) {
-        context.velonDataStore.edit { it[Keys.THEME_ID] = themeId }
     }
 
     suspend fun setDarkMode(isDark: Boolean) {
@@ -181,6 +174,7 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun resetDefaults() {
         context.velonDataStore.edit {
+            it[Keys.IS_DARK_MODE] = false
             it[Keys.STREAK_DAYS] = 0
             it[Keys.WEEKLY_DONE] = 0
             it[Keys.WEEKLY_GOAL] = 5

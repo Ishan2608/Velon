@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
@@ -44,12 +44,13 @@ fun SoloMusicPromptDialog(
     val tracks = remember(solo.musicTracksJson) { decodeMusicTracks(solo.musicTracksJson) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.surfaceContainer,
+        shape = velonDialogShape(),
+        containerColor = velonDialogContainerColor(),
         icon = {
             Icon(
                 imageVector = Icons.Filled.MusicNote,
                 contentDescription = null,
-                tint = c.volt,
+                tint = c.primary,
                 modifier = Modifier.size(28.dp),
             )
         },
@@ -73,9 +74,8 @@ fun SoloMusicPromptDialog(
                 )
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = c.surfaceContainerLow,
-                    border = BorderStroke(1.dp, c.outlineVariant),
+                    shape = VelonTokens.radii.innerShape,
+                    color = c.background,
                 ) {
                     Row(
                         modifier = Modifier
@@ -92,7 +92,7 @@ fun SoloMusicPromptDialog(
                             Icon(
                                 imageVector = Icons.Filled.Repeat,
                                 contentDescription = null,
-                                tint = if (loopPlaylist) c.volt else c.onSurfaceVariant,
+                                tint = if (loopPlaylist) c.primary else c.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
@@ -104,10 +104,7 @@ fun SoloMusicPromptDialog(
                         Switch(
                             checked = loopPlaylist,
                             onCheckedChange = onLoopPlaylistChange,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = c.onPrimaryContainer,
-                                checkedTrackColor = c.primaryContainer,
-                            ),
+                            colors = velonSwitchColors(),
                         )
                     }
                 }
@@ -116,11 +113,9 @@ fun SoloMusicPromptDialog(
         confirmButton = {
             Button(
                 onClick = onPlayWithMusic,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primaryContainer,
-                    contentColor = c.onPrimaryContainer,
-                ),
-            ) { Text("Play Music") }
+                shape = VelonTokens.components.button.shape,
+                colors = velonPrimaryButtonColors(),
+            ) { Text("Play music") }
         },
         dismissButton = {
             TextButton(onClick = onPlayTimerOnly) {

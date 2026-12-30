@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
@@ -48,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,9 +83,13 @@ import com.example.data.isMainWorkout
 import com.example.ui.VelonUiState
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonCircleIconButton
+import com.example.ui.components.velonDestructiveButtonColors
+import com.example.ui.components.velonDialogContainerColor
+import com.example.ui.components.velonDialogShape
+import com.example.ui.components.velonInputColors
+import com.example.ui.components.velonPrimaryButtonColors
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 @Composable
@@ -122,7 +123,7 @@ fun WorkoutBuilderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = VelonTokens.spacing.contentMaxWidth),
             ) {
                 Row(
                     modifier = Modifier
@@ -159,7 +160,6 @@ fun WorkoutBuilderScreen(
                         Surface(
                             shape = CircleShape,
                             color = c.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, c.outlineVariant),
                             modifier = Modifier.size(68.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -192,10 +192,7 @@ fun WorkoutBuilderScreen(
                         Button(
                             onClick = onCreateWorkout,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = c.primaryContainer,
-                                contentColor = c.onPrimaryContainer,
-                            ),
+                            colors = velonPrimaryButtonColors(),
                             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                             modifier = Modifier
                                 .padding(top = 6.dp)
@@ -337,7 +334,7 @@ fun WorkoutBuilderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
         ) {
             // Contextual Header
             Row(
@@ -371,12 +368,11 @@ fun WorkoutBuilderScreen(
                         onPlayWorkout(workout.id)
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    modifier = Modifier.testTag("builder_play_btn"),
+                    colors = velonPrimaryButtonColors(),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("builder_play_btn"),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
@@ -406,19 +402,14 @@ fun WorkoutBuilderScreen(
                                     titleDraft = it
                                     onSaveWorkout(workout.copy(title = it, description = descDraft, loopCount = loopCount, tag = tagDraft))
                                 },
-                                label = { Text("Workout Title", style = MaterialTheme.typography.labelMedium) },
+                                label = { Text("Workout title", style = MaterialTheme.typography.labelMedium) },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("builder_title_input"),
                                 textStyle = MaterialTheme.typography.titleLarge.copy(color = c.onSurface),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
 
                             OutlinedTextField(
@@ -431,13 +422,8 @@ fun WorkoutBuilderScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.onSurface),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
 
                             // Workout Tag Selector (only Main counts toward weekly goal)
@@ -459,7 +445,7 @@ fun WorkoutBuilderScreen(
                                             "Excluded from weekly goal"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (tagDraft.equals("Main", ignoreCase = true)) c.volt else c.onSurfaceVariant,
+                                        color = if (tagDraft.equals("Main", ignoreCase = true)) c.primary else c.onSurfaceVariant,
                                     )
                                 }
                                 Row(
@@ -488,11 +474,10 @@ fun WorkoutBuilderScreen(
                                                 .testTag("builder_tag_${tagOption.lowercase()}"),
                                             shape = CircleShape,
                                             color = when {
-                                                selected && tagOption == "Main" -> c.primaryContainer
-                                                selected -> c.secondaryContainer
-                                                else -> c.surfaceContainerLow
+                                                selected && tagOption == "Main" -> c.primary
+                                                selected -> c.surfaceContainerHigh
+                                                else -> c.background
                                             },
-                                            border = if (selected) null else BorderStroke(1.dp, c.outlineVariant),
                                         ) {
                                             Text(
                                                 text = tagOption,
@@ -500,11 +485,11 @@ fun WorkoutBuilderScreen(
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                                 ),
                                                 color = when {
-                                                    selected && tagOption == "Main" -> c.onPrimaryContainer
-                                                    selected -> c.onSecondaryContainer
+                                                    selected && tagOption == "Main" -> c.onPrimary
+                                                    selected -> c.primary
                                                     else -> c.onSurfaceVariant
                                                 },
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                             )
                                         }
                                     }
@@ -533,8 +518,7 @@ fun WorkoutBuilderScreen(
 
                                 Surface(
                                     shape = CircleShape,
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    color = c.background,
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -565,7 +549,7 @@ fun WorkoutBuilderScreen(
                                         }
                                         Text(
                                             text = "x$loopCount",
-                                            style = VelonMono.md,
+                                            style = VelonTokens.mono.md,
                                             color = c.primary,
                                             modifier = Modifier.padding(horizontal = 6.dp),
                                         )
@@ -608,9 +592,9 @@ fun WorkoutBuilderScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "ROUNDS (${localRounds.size})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.onSurfaceVariant,
+                                    text = "Rounds (${localRounds.size})",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = c.onSurface,
                                 )
                                 if (reorderMode) {
                                     Text(
@@ -628,24 +612,23 @@ fun WorkoutBuilderScreen(
                                         .clickable { reorderMode = !reorderMode }
                                         .testTag("builder_rounds_reorder_toggle"),
                                     shape = CircleShape,
-                                    color = if (reorderMode) c.secondaryContainer else c.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, if (reorderMode) c.primary else c.outlineVariant),
+                                    color = if (reorderMode) c.primary else c.surfaceContainerHigh,
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Icon(
                                             imageVector = if (reorderMode) Icons.Filled.Check else Icons.Filled.SwapVert,
                                             contentDescription = if (reorderMode) "Done reordering" else "Reorder rounds and exercises",
-                                            tint = if (reorderMode) c.onSecondaryContainer else c.onSurface,
+                                            tint = if (reorderMode) c.onPrimary else c.onSurface,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Text(
                                             text = if (reorderMode) "Done" else "Reorder",
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (reorderMode) c.onSecondaryContainer else c.onSurface,
+                                            color = if (reorderMode) c.onPrimary else c.onSurface,
                                         )
                                     }
                                 }
@@ -708,13 +691,6 @@ fun WorkoutBuilderScreen(
                                         },
                                     )
                                 }
-                                .then(
-                                    if (isDraggingRound) {
-                                        Modifier.border(1.5.dp, c.primary, RoundedCornerShape(20.dp))
-                                    } else {
-                                        Modifier
-                                    }
-                                )
                                 .testTag("round_card_${round.id}"),
                         ) {
                             Column(
@@ -739,9 +715,9 @@ fun WorkoutBuilderScreen(
                                             .padding(end = 6.dp),
                                     ) {
                                         Text(
-                                            text = "ROUND ${idx + 1}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = c.secondary,
+                                            text = "Round ${idx + 1}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                            color = c.primary,
                                         )
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -796,18 +772,17 @@ fun WorkoutBuilderScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Surface(shape = CircleShape, color = c.secondaryContainer) {
+                                            Surface(shape = CircleShape, color = c.surfaceContainerHigh) {
                                                 Text(
                                                     text = "x${round.loopCount}",
-                                                    style = VelonMono.md,
-                                                    color = c.onSecondaryContainer,
+                                                    style = VelonTokens.mono.md,
+                                                    color = c.primary,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                                 )
                                             }
                                             Surface(
                                                 shape = CircleShape,
-                                                color = c.surfaceContainerHigh,
-                                                border = BorderStroke(1.dp, c.outlineVariant),
+                                                color = c.background,
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .clip(CircleShape)
@@ -833,8 +808,7 @@ fun WorkoutBuilderScreen(
                                             }
                                             Surface(
                                                 shape = CircleShape,
-                                                color = c.surfaceContainerHigh,
-                                                border = BorderStroke(1.dp, c.outlineVariant),
+                                                color = c.background,
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .clip(CircleShape)
@@ -964,8 +938,7 @@ fun WorkoutBuilderScreen(
                                         }
                                         .testTag("round_break_connector_${round.id}"),
                                     shape = CircleShape,
-                                    color = c.tertiaryContainer,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    color = c.surfaceContainerHigh,
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -985,7 +958,7 @@ fun WorkoutBuilderScreen(
                                                 "Interval Break · ${round.breakSec}s before Next Loop"
                                             },
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = c.onTertiaryContainer,
+                                            color = c.primary,
                                         )
                                     }
                                 }
@@ -1011,7 +984,6 @@ fun WorkoutBuilderScreen(
                                 .testTag("add_round_btn"),
                             shape = CircleShape,
                             color = c.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, c.outlineVariant),
                         ) {
                             Row(
                                 modifier = Modifier.padding(vertical = 14.dp),
@@ -1048,13 +1020,13 @@ fun WorkoutBuilderScreen(
             ) {
                 Column {
                     Text(
-                        text = "ESTIMATED",
+                        text = "Estimated",
                         style = MaterialTheme.typography.labelSmall,
                         color = c.onSurfaceVariant,
                     )
                     Text(
                         text = "$estMin min · $exCount exercises",
-                        style = VelonMono.md,
+                        style = VelonTokens.mono.md,
                         color = c.onSurface,
                     )
                 }
@@ -1064,13 +1036,13 @@ fun WorkoutBuilderScreen(
                         onBack()
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
-                    modifier = Modifier.testTag("save_workout_btn"),
+                    colors = velonPrimaryButtonColors(),
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("save_workout_btn"),
                 ) {
-                    Text("Save Workout", style = MaterialTheme.typography.labelLarge)
+                    Text("Save workout", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                 }
             }
         }
@@ -1079,7 +1051,8 @@ fun WorkoutBuilderScreen(
     if (showAddRoundDialog) {
         AlertDialog(
             onDismissRequest = { showAddRoundDialog = false },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = { Text("Add Round", color = c.onSurface, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1089,6 +1062,8 @@ fun WorkoutBuilderScreen(
                         label = { Text("Round title") },
                         placeholder = { Text("e.g. Core Finisher") },
                         singleLine = true,
+                        shape = VelonTokens.components.input.shape,
+                        colors = velonInputColors(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -1098,6 +1073,8 @@ fun WorkoutBuilderScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true,
+                            shape = VelonTokens.components.input.shape,
+                            colors = velonInputColors(),
                         )
                         OutlinedTextField(
                             value = newRoundBreak,
@@ -1106,6 +1083,8 @@ fun WorkoutBuilderScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true,
+                            shape = VelonTokens.components.input.shape,
+                            colors = velonInputColors(),
                         )
                     }
                 }
@@ -1122,10 +1101,8 @@ fun WorkoutBuilderScreen(
                         newRoundTitle = ""
                         showAddRoundDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonPrimaryButtonColors(),
                 ) { Text("Add") }
             },
             dismissButton = {
@@ -1139,7 +1116,8 @@ fun WorkoutBuilderScreen(
     editingRound?.let { round ->
         AlertDialog(
             onDismissRequest = { editingRound = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1166,6 +1144,8 @@ fun WorkoutBuilderScreen(
                         onValueChange = { editRoundTitle = it },
                         label = { Text("Round name") },
                         singleLine = true,
+                        shape = VelonTokens.components.input.shape,
+                        colors = velonInputColors(),
                         modifier = Modifier.testTag("edit_round_title_input"),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1174,6 +1154,8 @@ fun WorkoutBuilderScreen(
                             onValueChange = { editRoundLoops = it.filter(Char::isDigit).take(2) },
                             label = { Text("Loops") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = VelonTokens.components.input.shape,
+                            colors = velonInputColors(),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("edit_round_loops_input"),
@@ -1184,6 +1166,8 @@ fun WorkoutBuilderScreen(
                             onValueChange = { editRoundBreak = it.filter(Char::isDigit).take(3) },
                             label = { Text("Break after (s)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = VelonTokens.components.input.shape,
+                            colors = velonInputColors(),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("edit_round_break_input"),
@@ -1204,10 +1188,8 @@ fun WorkoutBuilderScreen(
                         )
                         editingRound = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonPrimaryButtonColors(),
                     modifier = Modifier.testTag("save_round_edit_btn"),
                 ) { Text("Save") }
             },
@@ -1223,7 +1205,8 @@ fun WorkoutBuilderScreen(
         val exInRoundCount = state.exercises.count { it.roundId == round.id }
         AlertDialog(
             onDismissRequest = { roundPendingDelete = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Text(
                     text = "Delete \"${round.title}\"?",
@@ -1251,10 +1234,8 @@ fun WorkoutBuilderScreen(
                         }
                         roundPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("confirm_delete_round_btn"),
                 ) {
                     Text("Delete")
@@ -1270,7 +1251,8 @@ fun WorkoutBuilderScreen(
     editingExercise?.let { ex ->
         AlertDialog(
             onDismissRequest = { editingExercise = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = { Text("Edit Exercise", color = c.onSurface, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1278,7 +1260,7 @@ fun WorkoutBuilderScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(c.surfaceContainerLow)
+                            .background(c.surfaceContainerHigh)
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -1289,7 +1271,7 @@ fun WorkoutBuilderScreen(
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
                                     .clip(CircleShape)
-                                    .background(if (selected) c.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                                    .background(if (selected) c.surfaceContainer else androidx.compose.ui.graphics.Color.Transparent)
                                     .clickable { editExType = typeKey }
                                     .padding(vertical = 8.dp)
                                     .testTag("edit_ex_type_$typeKey"),
@@ -1297,8 +1279,10 @@ fun WorkoutBuilderScreen(
                             ) {
                                 Text(
                                     text = lbl,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) c.primary else c.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1312,15 +1296,8 @@ fun WorkoutBuilderScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("edit_ex_name_input"),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = c.volt,
-                            unfocusedBorderColor = c.outlineVariant,
-                            focusedContainerColor = c.surfaceContainerLow,
-                            unfocusedContainerColor = c.surfaceContainerLow,
-                            focusedTextColor = c.onSurface,
-                            unfocusedTextColor = c.onSurface,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = velonInputColors(),
+                        shape = RoundedCornerShape(18.dp),
                     )
 
                     if (editExType == "timed") {
@@ -1334,14 +1311,9 @@ fun WorkoutBuilderScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("edit_ex_work_input"),
-                                textStyle = VelonMono.md.copy(color = c.primary),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                textStyle = VelonTokens.mono.md.copy(color = c.primary),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
                             OutlinedTextField(
                                 value = editExBreakSec,
@@ -1352,14 +1324,9 @@ fun WorkoutBuilderScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("edit_ex_break_input"),
-                                textStyle = VelonMono.md.copy(color = c.onSurface),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                textStyle = VelonTokens.mono.md.copy(color = c.onSurface),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
                         }
                     } else {
@@ -1373,14 +1340,9 @@ fun WorkoutBuilderScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("edit_ex_sets_input"),
-                                textStyle = VelonMono.md.copy(color = c.primary),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                textStyle = VelonTokens.mono.md.copy(color = c.primary),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
                             OutlinedTextField(
                                 value = editExReps,
@@ -1391,14 +1353,9 @@ fun WorkoutBuilderScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("edit_ex_reps_input"),
-                                textStyle = VelonMono.md.copy(color = c.primary),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                textStyle = VelonTokens.mono.md.copy(color = c.primary),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
                             OutlinedTextField(
                                 value = editExBreakSec,
@@ -1409,14 +1366,9 @@ fun WorkoutBuilderScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("edit_ex_break_input"),
-                                textStyle = VelonMono.md.copy(color = c.onSurface),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                textStyle = VelonTokens.mono.md.copy(color = c.onSurface),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
                         }
                     }
@@ -1438,10 +1390,7 @@ fun WorkoutBuilderScreen(
                         editingExercise = null
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
+                    colors = velonPrimaryButtonColors(),
                     modifier = Modifier.testTag("save_exercise_edit_btn"),
                 ) { Text("Save") }
             },
@@ -1580,15 +1529,11 @@ private fun RoundExercisesColumn(
                                 },
                             )
                         }
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable(enabled = !reorderMode && draggingExId == null) { onEditExercise(ex) }
                         .testTag("exercise_row_${ex.id}"),
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isDragging) c.surfaceContainerHigh else c.surfaceContainerLow,
-                    border = BorderStroke(
-                        width = if (isDragging) 1.5.dp else 1.dp,
-                        color = if (isDragging) c.primary else c.outlineVariant,
-                    ),
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isDragging) c.surfaceContainerHigh else c.background,
                 ) {
                     Row(
                         modifier = Modifier.padding(
@@ -1650,9 +1595,9 @@ private fun RoundExercisesColumn(
                             }
                         } else {
                             Text(
-                                text = if (isTimed) "TIMED" else "REPS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isTimed) c.secondary else c.tertiary,
+                                text = if (isTimed) "Timed" else "Reps",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = if (isTimed) c.primary else c.tertiary,
                             )
                             IconButton(
                                 onClick = { onDeleteExercise(ex.id) },

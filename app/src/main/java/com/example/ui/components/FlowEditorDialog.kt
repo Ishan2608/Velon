@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -30,7 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +51,6 @@ import com.example.data.WorkoutFlowEntity
 import com.example.data.isMainWorkout
 import com.example.data.orderedWorkoutIds
 import com.example.data.parseDaysList
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 @Composable
@@ -74,11 +71,7 @@ fun FlowSequenceStrip(
         workouts.forEachIndexed { idx, w ->
             Surface(
                 shape = CircleShape,
-                color = if (w.isMainWorkout()) c.primaryContainer.copy(alpha = 0.25f) else c.surfaceContainerHigh,
-                border = BorderStroke(
-                    1.dp,
-                    if (w.isMainWorkout()) c.primary.copy(alpha = 0.45f) else c.outlineVariant,
-                ),
+                color = if (w.isMainWorkout()) c.surfaceContainerHigh else c.background,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -87,8 +80,8 @@ fun FlowSequenceStrip(
                 ) {
                     Text(
                         text = "${idx + 1}.",
-                        style = VelonMono.sm,
-                        color = if (w.isMainWorkout()) c.primary else c.secondary,
+                        style = VelonTokens.mono.sm,
+                        color = if (w.isMainWorkout()) c.primary else c.onSurfaceVariant,
                     )
                     Text(
                         text = w.title,
@@ -103,8 +96,7 @@ fun FlowSequenceStrip(
                 if (breakBetweenSec > 0) {
                     Surface(
                         shape = CircleShape,
-                        color = c.surfaceContainerLow,
-                        border = BorderStroke(1.dp, c.outlineVariant.copy(alpha = 0.7f)),
+                        color = c.background,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -119,7 +111,7 @@ fun FlowSequenceStrip(
                             )
                             Text(
                                 text = "${breakBetweenSec}s",
-                                style = VelonMono.sm,
+                                style = VelonTokens.mono.sm,
                                 color = c.onSurfaceVariant,
                             )
                         }
@@ -170,10 +162,11 @@ fun FlowEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.surfaceContainer,
+        shape = velonDialogShape(),
+        containerColor = velonDialogContainerColor(),
         title = {
             Text(
-                text = if (existingFlow == null) "Create Flow" else "Edit Flow",
+                text = if (existingFlow == null) "Create flow" else "Edit flow",
                 style = MaterialTheme.typography.titleLarge,
                 color = c.onSurface,
             )
@@ -195,32 +188,24 @@ fun FlowEditorDialog(
                 OutlinedTextField(
                     value = nameDraft,
                     onValueChange = { nameDraft = it },
-                    label = { Text("FLOW NAME", style = MaterialTheme.typography.labelSmall) },
+                    label = { Text("Flow name", style = MaterialTheme.typography.labelSmall) },
                     placeholder = { Text("e.g. Morning Flow") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("flow_name_input"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = c.volt,
-                        unfocusedBorderColor = c.outlineVariant,
-                        focusedContainerColor = c.surfaceContainerLow,
-                        unfocusedContainerColor = c.surfaceContainerLow,
-                        focusedTextColor = c.onSurface,
-                        unfocusedTextColor = c.onSurface,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
+                    colors = velonInputColors(),
+                    shape = VelonTokens.components.input.shape,
                 )
 
                 // Break Between Workouts (seconds)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = c.surfaceContainerLow,
-                    border = BorderStroke(1.dp, c.outlineVariant),
+                    shape = VelonTokens.radii.innerShape,
+                    color = c.background,
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
@@ -230,8 +215,8 @@ fun FlowEditorDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "BREAK BETWEEN WORKOUTS",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Break between workouts",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = c.onSurfaceVariant,
                                 )
                                 Text(
@@ -265,7 +250,7 @@ fun FlowEditorDialog(
                                 }
                                 Text(
                                     text = "${breakBetweenSec}s",
-                                    style = VelonMono.md,
+                                    style = VelonTokens.mono.md,
                                     color = c.primary,
                                     modifier = Modifier
                                         .padding(horizontal = 4.dp)
@@ -308,14 +293,13 @@ fun FlowEditorDialog(
                                         .clickable { breakBetweenSec = sec }
                                         .testTag("flow_break_preset_$sec"),
                                     shape = CircleShape,
-                                    color = if (selected) c.primaryContainer else c.surfaceContainerHigh,
-                                    border = if (selected) null else BorderStroke(1.dp, c.outlineVariant),
+                                    color = if (selected) c.primary else c.surfaceContainerHigh,
                                 ) {
                                     Text(
                                         text = if (sec == 0) "0s" else "${sec}s",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        color = if (selected) c.onPrimary else c.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                     )
                                 }
                             }
@@ -331,14 +315,14 @@ fun FlowEditorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "FLOW ORDER (${selectedWorkouts.size})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.secondary,
+                            text = "Flow order (${selectedWorkouts.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = c.primary,
                         )
                         if (selectedWorkouts.isNotEmpty()) {
                             Text(
                                 text = "~$totalMin min total",
-                                style = VelonMono.sm,
+                                style = VelonTokens.mono.sm,
                                 color = c.onSurfaceVariant,
                             )
                         }
@@ -347,9 +331,8 @@ fun FlowEditorDialog(
                     if (selectedWorkouts.isEmpty()) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = c.surfaceContainerLow,
-                            border = BorderStroke(1.dp, c.outlineVariant),
+                            shape = VelonTokens.radii.innerShape,
+                            color = c.background,
                         ) {
                             Text(
                                 text = if (routineWorkouts.size < 2) {
@@ -359,7 +342,7 @@ fun FlowEditorDialog(
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.onSurfaceVariant,
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier.padding(14.dp),
                             )
                         }
                     } else {
@@ -369,9 +352,8 @@ fun FlowEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("flow_selected_item_${w.id}"),
-                                shape = RoundedCornerShape(12.dp),
-                                color = c.surfaceContainerLow,
-                                border = BorderStroke(1.dp, c.outlineVariant),
+                                shape = VelonTokens.radii.innerShape,
+                                color = c.background,
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -389,7 +371,7 @@ fun FlowEditorDialog(
                                     ) {
                                         Text(
                                             text = "${idx + 1}",
-                                            style = VelonMono.sm,
+                                            style = VelonTokens.mono.sm,
                                             color = if (w.isMainWorkout()) c.onPrimaryContainer else c.onSurface,
                                         )
                                     }
@@ -408,7 +390,7 @@ fun FlowEditorDialog(
                                                 if (workoutDays.isNotEmpty()) append(" · $workoutDays")
                                             },
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (w.isMainWorkout()) c.volt else c.onSurfaceVariant,
+                                            color = if (w.isMainWorkout()) c.primary else c.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -486,8 +468,8 @@ fun FlowEditorDialog(
                 if (availableWorkouts.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "ADD TO FLOW",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Add to flow",
+                            style = MaterialTheme.typography.labelMedium,
                             color = c.onSurfaceVariant,
                         )
                         availableWorkouts.forEach { w ->
@@ -495,12 +477,11 @@ fun FlowEditorDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(VelonTokens.radii.innerShape)
                                     .clickable { selectedIds = selectedIds + w.id }
                                     .testTag("flow_add_workout_${w.id}"),
-                                shape = RoundedCornerShape(12.dp),
-                                color = c.surfaceContainerLow,
-                                border = BorderStroke(1.dp, c.outlineVariant),
+                                shape = VelonTokens.radii.innerShape,
+                                color = c.background,
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -559,14 +540,11 @@ fun FlowEditorDialog(
                     )
                 },
                 enabled = canSave,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primaryContainer,
-                    contentColor = c.onPrimaryContainer,
-                ),
+                shape = VelonTokens.components.button.shape,
+                colors = velonPrimaryButtonColors(),
                 modifier = Modifier.testTag("save_flow_btn"),
             ) {
-                Text(if (existingFlow == null) "Create Flow" else "Save Flow")
+                Text(if (existingFlow == null) "Create flow" else "Save flow")
             }
         },
         dismissButton = {

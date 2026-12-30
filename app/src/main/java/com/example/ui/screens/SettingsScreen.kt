@@ -3,10 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -31,7 +27,6 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Verified
@@ -39,13 +34,11 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -59,30 +52,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.VelonUiState
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonCircleIconButton
+import com.example.ui.components.velonDestructiveButtonColors
+import com.example.ui.components.velonDialogContainerColor
+import com.example.ui.components.velonDialogShape
+import com.example.ui.components.velonElevation
+import com.example.ui.components.velonHeroSurface
 import com.example.ui.components.velonScreenBackgroundColor
+import com.example.ui.components.velonSwitchColors
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonColors
-import com.example.ui.theme.VelonMono
-import com.example.ui.theme.VelonThemePairs
 import com.example.ui.theme.VelonTokens
-import com.example.ui.theme.isSeasonalTheme
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     state: VelonUiState,
     onBack: () -> Unit,
-    onSelectTheme: (String) -> Unit,
     onSetDarkMode: (Boolean) -> Unit,
     onSetSoundCues: (Boolean) -> Unit,
     onSetAutoRotate: (Boolean) -> Unit,
@@ -94,16 +86,11 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
-    val d = VelonTokens.design
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showCleanSlateDialog by remember { mutableStateOf(false) }
-
-    val modeThemes = remember(state.prefs.isDarkMode) {
-        VelonThemePairs.map { it.resolve(state.prefs.isDarkMode) }
-    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -143,7 +130,7 @@ fun SettingsScreen(
     }
 
     val vaultRoutines = state.vaultRoutines
-    val totalVaultSessions = if (vaultRoutines.isEmpty()) state.sessionLogs.size else 42 + state.sessionLogs.size
+    val totalVaultSessions = state.sessionLogs.size
 
     Box(
         modifier = modifier
@@ -154,9 +141,9 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
             contentPadding = PaddingValues(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(VelonTokens.spacing.sectionGap),
         ) {
             // Header
             item {
@@ -184,28 +171,61 @@ fun SettingsScreen(
                             color = c.onSurface,
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = c.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, c.volt.copy(alpha = 0.65f)),
+                }
+            }
+
+            // About the name "Velon"
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = VelonTokens.spacing.screenHorizontal)
+                        .velonHeroSurface(gradientWidth = 1000f, gradientHeight = 420f)
+                        .testTag("settings_about_name_card"),
+                ) {
+                    if (VelonTokens.components.heroCard.showDecorativeCircles) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 0.dp, end = 0.dp)
+                                .size(96.dp)
+                                .clip(CircleShape)
+                                .background(c.surfaceContainer.copy(alpha = if (c.isDark) 0.08f else 0.36f)),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        Text(
+                            text = "About the name",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = c.primary,
+                        )
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(c.volt),
+                            Text(
+                                text = "Velon",
+                                style = VelonTokens.textRoles.aboutBrandTitle,
+                                color = c.onSurface,
                             )
                             Text(
-                                text = c.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = c.primary,
+                                text = "Spanish velón · Latin vigilāre",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = c.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 5.dp),
                             )
                         }
+                        Text(
+                            text = "From the Spanish word for a steady candle or oil lamp, rooted in Latin vigilāre — “to keep watch.” A quiet nod to calm focus, steady habits, and showing up day after day.",
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                            color = c.onSurface.copy(alpha = 0.85f),
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
                     }
                 }
             }
@@ -234,15 +254,14 @@ fun SettingsScreen(
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = c.surfaceContainerLow,
-                        border = BorderStroke(1.dp, c.outlineVariant),
+                        shape = CircleShape,
+                        color = c.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             listOf(
                                 Triple(true, "Dark", Icons.Filled.DarkMode) to "mode_dark_btn",
@@ -254,12 +273,18 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .then(
+                                            if (active) Modifier.velonElevation(
+                                                VelonTokens.radii.pillShape,
+                                                elevation = VelonTokens.components.segmented.activeElevation,
+                                            )
+                                            else Modifier,
+                                        )
+                                        .clip(VelonTokens.radii.pillShape)
                                         .clickable { onSetDarkMode(targetDark) }
                                         .testTag(tag),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (active) c.surfaceContainerHighest else Color.Transparent,
-                                    border = if (active) BorderStroke(1.dp, c.volt.copy(alpha = 0.55f)) else null,
+                                    shape = VelonTokens.radii.pillShape,
+                                    color = if (active) c.surfaceContainer else Color.Transparent,
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -271,7 +296,7 @@ fun SettingsScreen(
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = "$label mode",
-                                            tint = if (active) c.volt else c.onSurfaceVariant,
+                                            tint = if (active) c.primary else c.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
@@ -280,203 +305,9 @@ fun SettingsScreen(
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                             ),
-                                            color = if (active) c.onSurface else c.onSurfaceVariant,
+                                            color = if (active) c.primary else c.onSurfaceVariant,
                                         )
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Live Preview + Color Schemas
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Text(
-                            text = "Color Schemas",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = c.onSurface,
-                        )
-                        Text(
-                            text = "${modeThemes.size} calm palettes · ${if (state.prefs.isDarkMode) "Dark" else "Light"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.onSurfaceVariant,
-                        )
-                    }
-
-                    // Live Preview Card showing active Design Style + Multi-Color Harmony
-                    VelonCard {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(58.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Canvas(modifier = Modifier.fillMaxSize()) {
-                                            val stroke = 6.dp.toPx()
-                                            drawArc(
-                                                color = c.surfaceContainerHigh,
-                                                startAngle = -90f,
-                                                sweepAngle = 360f,
-                                                useCenter = false,
-                                                style = Stroke(stroke, cap = StrokeCap.Round),
-                                            )
-                                            drawArc(
-                                                color = c.volt,
-                                                startAngle = -90f,
-                                                sweepAngle = 280f,
-                                                useCenter = false,
-                                                style = Stroke(stroke, cap = StrokeCap.Round),
-                                            )
-                                        }
-                                        Text(
-                                            text = "0:45",
-                                            style = VelonMono.sm,
-                                            color = c.onSurface,
-                                        )
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = c.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = c.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = "${d.name} · ${if (state.prefs.isDarkMode) "Dark" else "Dim-room light"}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = c.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = c.volt,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = null,
-                                            tint = c.onPrimaryContainer,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = "Play",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = c.onPrimaryContainer,
-                                        )
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = c.secondaryContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(c.secondary),
-                                        )
-                                        Text(
-                                            text = "Routine",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = c.onSecondaryContainer,
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = c.tertiaryContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(c.tertiary),
-                                        )
-                                        Text(
-                                            text = "Sets",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = c.onTertiaryContainer,
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    listOf(c.volt, c.secondary, c.tertiary).forEach { dot ->
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(dot),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 2-Column Grid of Calm Color Schemas
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        modeThemes.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                pair.forEach { option: VelonColors ->
-                                    ColorSchemaCard(
-                                        option = option,
-                                        selected = option.id == state.prefs.selectedThemeId,
-                                        onClick = { onSelectTheme(option.id) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -491,14 +322,14 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "Player Preferences",
+                        text = "Player preferences",
                         style = MaterialTheme.typography.titleLarge,
                         color = c.onSurface,
                     )
                     VelonCard {
                         Column {
                             PreferenceToggleRow(
-                                title = "Sound & Voice Cues",
+                                title = "Sound & voice cues",
                                 subtitle = "Chime on interval and break transitions",
                                 checked = state.prefs.soundCuesEnabled,
                                 onCheckedChange = onSetSoundCues,
@@ -506,7 +337,7 @@ fun SettingsScreen(
                             )
                             HorizontalDivider(color = c.outlineVariant)
                             PreferenceToggleRow(
-                                title = "Auto-Rotate Player",
+                                title = "Auto-rotate player",
                                 subtitle = "Switch to wide timer layout in landscape",
                                 checked = state.prefs.autoRotateEnabled,
                                 onCheckedChange = onSetAutoRotate,
@@ -514,7 +345,7 @@ fun SettingsScreen(
                             )
                             HorizontalDivider(color = c.outlineVariant)
                             PreferenceToggleRow(
-                                title = "Keep Screen Awake",
+                                title = "Keep screen awake",
                                 subtitle = "Prevent dimming during active workouts",
                                 checked = state.prefs.keepScreenAwakeEnabled,
                                 onCheckedChange = onSetKeepAwake,
@@ -537,7 +368,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            text = "Treasure Vault",
+                            text = "Treasure vault",
                             style = MaterialTheme.typography.titleLarge,
                             color = c.onSurface,
                         )
@@ -564,18 +395,18 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = Icons.Filled.WorkspacePremium,
                                         contentDescription = null,
-                                        tint = c.volt,
+                                        tint = c.primary,
                                         modifier = Modifier.size(20.dp),
                                     )
                                     Text(
-                                        text = "${vaultRoutines.size} Completed Routines",
+                                        text = "${vaultRoutines.size} completed routines",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = c.onSurface,
                                     )
                                 }
                                 Text(
-                                    text = "$totalVaultSessions Sessions",
-                                    style = VelonMono.md,
+                                    text = "$totalVaultSessions sessions",
+                                    style = VelonTokens.mono.md,
                                     color = c.primary,
                                 )
                             }
@@ -583,9 +414,8 @@ fun SettingsScreen(
                             vaultRoutines.forEach { completed ->
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = c.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, c.outlineVariant),
+                                    shape = VelonTokens.radii.innerShape,
+                                    color = c.background,
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(14.dp),
@@ -610,7 +440,7 @@ fun SettingsScreen(
                                         Icon(
                                             imageVector = Icons.Filled.Verified,
                                             contentDescription = "Completed",
-                                            tint = c.secondary,
+                                            tint = c.success,
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }
@@ -645,7 +475,7 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Backup Workouts & Progress",
+                                        text = "Backup workouts & progress",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = c.onSurface,
                                     )
@@ -675,7 +505,7 @@ fun SettingsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Upload Progress",
+                                            text = "Upload progress",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = c.onSurface,
                                         )
@@ -723,7 +553,7 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Reset Routine Schedule",
+                                    text = "Reset routine schedule",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = c.error,
                                 )
@@ -746,7 +576,7 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                     Text(
-                                        text = "Clean Slate",
+                                        text = "Clean slate",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = c.error,
                                     )
@@ -773,11 +603,12 @@ fun SettingsScreen(
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
-            containerColor = c.surfaceContainer,
-            title = { Text("Reset Routine Schedule?", color = c.onSurface, style = MaterialTheme.typography.titleLarge) },
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
+            title = { Text("Reset routine schedule?", color = c.onSurface, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "This restores Velon's default routines, workouts, quotes, and progress entries. Consider saving a backup first.",
+                    "This clears all routines, workouts, solo activities, flows, constraints, custom trackers, logs, and progress history, resets appearance to Light mode, and restores the 4 built-in quotes. Consider saving a backup first.",
                     color = c.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -788,10 +619,8 @@ fun SettingsScreen(
                         onResetAllData()
                         showResetDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                 ) { Text("Reset") }
             },
             dismissButton = {
@@ -805,7 +634,8 @@ fun SettingsScreen(
     if (showCleanSlateDialog) {
         AlertDialog(
             onDismissRequest = { showCleanSlateDialog = false },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             icon = {
                 Icon(
                     imageVector = Icons.Filled.Warning,
@@ -816,14 +646,14 @@ fun SettingsScreen(
             },
             title = {
                 Text(
-                    "Start with a Clean Slate?",
+                    "Start with a clean slate?",
                     color = c.onSurface,
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    "This will permanently remove all routines, workouts, rounds, exercises, solo activities, notes, quotes, progress history, and completed logs so you can start from scratch. This action cannot be undone.",
+                    "This will permanently remove all routines, workouts, rounds, exercises, solo activities, flows, constraints, custom trackers, progress history, and completed logs so you can start from scratch. The 4 built-in quotes are kept. This action cannot be undone.",
                     color = c.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -834,12 +664,10 @@ fun SettingsScreen(
                         onCleanSlate()
                         showCleanSlateDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.errorContainer,
-                        contentColor = c.onErrorContainer,
-                    ),
+                    shape = VelonTokens.components.button.shape,
+                    colors = velonDestructiveButtonColors(),
                     modifier = Modifier.testTag("clean_slate_confirm_btn"),
-                ) { Text("Yes, Delete All") }
+                ) { Text("Yes, delete all") }
             },
             dismissButton = {
                 TextButton(
@@ -877,102 +705,8 @@ private fun PreferenceToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = c.onPrimaryContainer,
-                checkedTrackColor = c.primaryContainer,
-            ),
+            colors = velonSwitchColors(),
             modifier = Modifier.testTag(testTag),
         )
     }
 }
-
-@Composable
-private fun ColorSchemaCard(
-    option: VelonColors,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = VelonTokens.colors
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag("theme_option_${option.id}"),
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) option.surfaceContainer else c.surfaceContainerLow,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) option.volt else c.outlineVariant,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val swatches = listOf(option.background, option.surfaceContainer, option.volt)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    swatches.forEach { swatch ->
-                        Box(
-                            modifier = Modifier
-                                .size(15.dp)
-                                .clip(CircleShape)
-                                .background(swatch)
-                                .border(1.dp, c.outlineVariant, CircleShape),
-                        )
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (isSeasonalTheme(option.id)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = option.volt.copy(alpha = 0.18f),
-                        ) {
-                            Text(
-                                text = "LIVE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = option.primary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    if (selected) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Selected theme",
-                            tint = option.volt,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-            Column {
-                Text(
-                    text = option.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = c.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = option.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-

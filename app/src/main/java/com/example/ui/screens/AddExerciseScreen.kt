@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -43,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -60,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,10 +73,13 @@ import com.example.data.parseDaysList
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonCircleIconButton
 import com.example.ui.components.VelonTimePickerDialog
+import com.example.ui.components.velonElevation
+import com.example.ui.components.velonSwitchColors
 import com.example.ui.components.formatTime12Hour
+import com.example.ui.components.velonInputColors
+import com.example.ui.components.velonPrimaryButtonColors
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 private data class ExercisePreset(
@@ -211,7 +213,7 @@ fun AddExerciseScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
         ) {
             // Header
             Row(
@@ -249,8 +251,7 @@ fun AddExerciseScreen(
                     item {
                         Surface(
                             shape = CircleShape,
-                            color = c.surfaceContainer,
-                            border = BorderStroke(1.dp, c.outlineVariant),
+                            color = c.surfaceContainerHigh,
                         ) {
                             Row(
                                 modifier = Modifier
@@ -264,8 +265,18 @@ fun AddExerciseScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .minimumInteractiveComponentSize()
+                                            .then(
+                                                if (active && !c.isDark) {
+                                                    Modifier.velonElevation(
+                                                        VelonTokens.radii.pillShape,
+                                                        elevation = VelonTokens.components.segmented.activeElevation,
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
                                             .clip(CircleShape)
-                                            .background(if (active) c.primaryContainer else Color.Transparent)
+                                            .background(if (active) c.surfaceContainer else Color.Transparent)
                                             .clickable { selectedType = key }
                                             .padding(vertical = 10.dp)
                                             .testTag("ex_type_tab_$key"),
@@ -273,8 +284,10 @@ fun AddExerciseScreen(
                                     ) {
                                         Text(
                                             text = lbl,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            ),
+                                            color = if (active) c.primary else c.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -304,13 +317,8 @@ fun AddExerciseScreen(
                                     .fillMaxWidth()
                                     .testTag("ex_name_input"),
                                 textStyle = MaterialTheme.typography.titleMedium.copy(color = c.onSurface),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = c.volt,
-                                    unfocusedBorderColor = c.outlineVariant,
-                                    focusedContainerColor = c.surfaceContainerLow,
-                                    unfocusedContainerColor = c.surfaceContainerLow,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                colors = velonInputColors(),
+                                shape = RoundedCornerShape(18.dp),
                             )
 
                             when (selectedType) {
@@ -320,14 +328,14 @@ fun AddExerciseScreen(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         NumericVelonField(
-                                            label = "WORK TIME (SEC)",
+                                            label = "Work time (sec)",
                                             value = workSec,
                                             onValueChange = { workSec = it.filter(Char::isDigit).take(4) },
                                             accentText = true,
                                             modifier = Modifier.weight(1f),
                                         )
                                         NumericVelonField(
-                                            label = "BREAK (SEC)",
+                                            label = "Break (sec)",
                                             value = breakSec,
                                             onValueChange = { breakSec = it.filter(Char::isDigit).take(4) },
                                             accentText = false,
@@ -341,21 +349,21 @@ fun AddExerciseScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         NumericVelonField(
-                                            label = "SETS",
+                                            label = "Sets",
                                             value = sets,
                                             onValueChange = { sets = it.filter(Char::isDigit).take(2) },
                                             accentText = true,
                                             modifier = Modifier.weight(1f),
                                         )
                                         NumericVelonField(
-                                            label = "TARGET REPS",
+                                            label = "Target reps",
                                             value = targetReps,
                                             onValueChange = { targetReps = it.filter(Char::isDigit).take(3) },
                                             accentText = true,
                                             modifier = Modifier.weight(1f),
                                         )
                                         NumericVelonField(
-                                            label = "BREAK (S)",
+                                            label = "Break (s)",
                                             value = repBreakSec,
                                             onValueChange = { repBreakSec = it.filter(Char::isDigit).take(3) },
                                             accentText = false,
@@ -373,7 +381,7 @@ fun AddExerciseScreen(
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         NumericVelonField(
-                                            label = "DURATION (MIN)",
+                                            label = "Duration (min)",
                                             value = soloDurationMin,
                                             onValueChange = { soloDurationMin = it.filter(Char::isDigit).take(3) },
                                             accentText = true,
@@ -383,8 +391,8 @@ fun AddExerciseScreen(
                                         if (routines.isNotEmpty()) {
                                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text(
-                                                    text = "ASSIGN TO (OPTIONAL)",
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    text = "Assign to (optional)",
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     color = c.onSurfaceVariant,
                                                 )
                                                 Row(
@@ -401,14 +409,15 @@ fun AddExerciseScreen(
                                                             .clickable { selectedSoloRoutineId = 0L }
                                                             .testTag("solo_routine_standalone"),
                                                         shape = CircleShape,
-                                                        color = if (standaloneActive) c.tertiaryContainer else c.surfaceContainerLow,
-                                                        border = BorderStroke(1.dp, if (standaloneActive) c.tertiary else c.outlineVariant),
+                                                        color = if (standaloneActive) c.primary else c.background,
                                                     ) {
                                                         Text(
                                                             text = "Standalone",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = if (standaloneActive) c.onTertiaryContainer else c.onSurfaceVariant,
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontWeight = if (standaloneActive) FontWeight.SemiBold else FontWeight.Medium,
+                                                            ),
+                                                            color = if (standaloneActive) c.onPrimary else c.onSurfaceVariant,
+                                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                                             maxLines = 1,
                                                         )
                                                     }
@@ -421,14 +430,15 @@ fun AddExerciseScreen(
                                                                 .clickable { selectedSoloRoutineId = routine.id }
                                                                 .testTag("solo_routine_${routine.id}"),
                                                             shape = CircleShape,
-                                                            color = if (active) c.primaryContainer else c.surfaceContainerLow,
-                                                            border = BorderStroke(1.dp, if (active) c.primary else c.outlineVariant),
+                                                            color = if (active) c.primary else c.background,
                                                         ) {
                                                             Text(
                                                                 text = routine.name,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
-                                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                                                ),
+                                                                color = if (active) c.onPrimary else c.onSurfaceVariant,
+                                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                             )
@@ -446,19 +456,19 @@ fun AddExerciseScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Text(
-                                                    text = "DAYS TO PERFORM",
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    text = "Days to perform",
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     color = c.onSurfaceVariant,
                                                 )
                                                 Text(
                                                     text = daysSummary,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = c.tertiary,
+                                                    color = c.primary,
                                                 )
                                             }
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
                                                 allDays.forEach { (key, shortLbl) ->
                                                     val active = key in soloSelectedDays
@@ -466,7 +476,7 @@ fun AddExerciseScreen(
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .minimumInteractiveComponentSize()
-                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .clip(CircleShape)
                                                             .clickable {
                                                                 val updated = soloSelectedDays.toMutableSet()
                                                                 if (active) {
@@ -477,9 +487,8 @@ fun AddExerciseScreen(
                                                                 soloSelectedDays = updated
                                                             }
                                                             .testTag("solo_day_$key"),
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        color = if (active) c.tertiaryContainer else c.surfaceContainerLow,
-                                                        border = if (active) BorderStroke(1.dp, c.tertiary) else BorderStroke(1.dp, c.outlineVariant),
+                                                        shape = CircleShape,
+                                                        color = if (active) c.primary else c.background,
                                                     ) {
                                                         Box(
                                                             modifier = Modifier.padding(vertical = 10.dp),
@@ -487,8 +496,10 @@ fun AddExerciseScreen(
                                                         ) {
                                                             Text(
                                                                 text = shortLbl,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = if (active) c.onTertiaryContainer else c.onSurfaceVariant,
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                                                ),
+                                                                color = if (active) c.onPrimary else c.onSurfaceVariant,
                                                                 maxLines = 1,
                                                             )
                                                         }
@@ -516,9 +527,8 @@ fun AddExerciseScreen(
                                                     showReminderTimePicker = true
                                                 }
                                                 .testTag("solo_reminder_time_btn"),
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = c.surfaceContainerLow,
-                                            border = BorderStroke(1.dp, c.outlineVariant),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = c.background,
                                         ) {
                                             Row(
                                                 modifier = Modifier
@@ -546,7 +556,7 @@ fun AddExerciseScreen(
                                                 val is24h = remember(context) { DateFormat.is24HourFormat(context) }
                                                 Text(
                                                     text = if (is24h) soloReminderTime else formatTime12Hour(soloReminderTime),
-                                                    style = VelonMono.md,
+                                                    style = VelonTokens.mono.md,
                                                     color = c.primary,
                                                     modifier = Modifier.testTag("solo_reminder_time_value"),
                                                 )
@@ -609,10 +619,7 @@ fun AddExerciseScreen(
                                     Switch(
                                         checked = wantsMusic,
                                         onCheckedChange = { wantsMusic = it },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = c.onPrimaryContainer,
-                                            checkedTrackColor = c.primaryContainer,
-                                        ),
+                                        colors = velonSwitchColors(),
                                         modifier = Modifier.testTag("solo_music_toggle"),
                                     )
                                 }
@@ -625,9 +632,8 @@ fun AddExerciseScreen(
                                         if (selectedTracks.isEmpty()) {
                                             Surface(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = c.surfaceContainerLow,
-                                                border = BorderStroke(1.dp, c.outlineVariant),
+                                                shape = RoundedCornerShape(18.dp),
+                                                color = c.background,
                                             ) {
                                                 Text(
                                                     text = "No songs selected yet. Tap below to browse audio files stored on your device.",
@@ -641,9 +647,8 @@ fun AddExerciseScreen(
                                                 selectedTracks.forEachIndexed { idx, track ->
                                                     Surface(
                                                         modifier = Modifier.fillMaxWidth(),
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = c.surfaceContainerLow,
-                                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                                        shape = RoundedCornerShape(18.dp),
+                                                        color = c.background,
                                                     ) {
                                                         Row(
                                                             modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -692,7 +697,6 @@ fun AddExerciseScreen(
                                                 .testTag("pick_solo_music_btn"),
                                             shape = CircleShape,
                                             color = c.surfaceContainerHigh,
-                                            border = BorderStroke(1.dp, c.outline),
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
@@ -719,9 +723,8 @@ fun AddExerciseScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable { loopMusic = !loopMusic },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = c.surfaceContainerLow,
-                                            border = BorderStroke(1.dp, c.outlineVariant),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = c.background,
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -736,7 +739,7 @@ fun AddExerciseScreen(
                                                     Icon(
                                                         imageVector = Icons.Filled.Repeat,
                                                         contentDescription = null,
-                                                        tint = if (loopMusic) c.volt else c.onSurfaceVariant,
+                                                        tint = if (loopMusic) c.primary else c.onSurfaceVariant,
                                                         modifier = Modifier.size(18.dp),
                                                     )
                                                     Column {
@@ -755,10 +758,7 @@ fun AddExerciseScreen(
                                                 Switch(
                                                     checked = loopMusic,
                                                     onCheckedChange = { loopMusic = it },
-                                                    colors = SwitchDefaults.colors(
-                                                        checkedThumbColor = c.onPrimaryContainer,
-                                                        checkedTrackColor = c.primaryContainer,
-                                                    ),
+                                                    colors = velonSwitchColors(),
                                                     modifier = Modifier.testTag("solo_loop_music_toggle"),
                                                 )
                                             }
@@ -775,15 +775,15 @@ fun AddExerciseScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "QUICK PRESETS",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.onSurfaceVariant,
+                            text = "Quick presets",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = c.onSurface,
                         )
                         QUICK_PRESETS.forEach { preset ->
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .clickable {
                                         selectedType = preset.type
                                         name = preset.name
@@ -795,9 +795,8 @@ fun AddExerciseScreen(
                                         soloDurationMin = preset.durationMin.toString()
                                     }
                                     .testTag("preset_${preset.type}"),
-                                shape = RoundedCornerShape(16.dp),
-                                color = c.surfaceContainerLow,
-                                border = BorderStroke(1.dp, c.outlineVariant),
+                                shape = RoundedCornerShape(18.dp),
+                                color = c.surfaceContainer,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(14.dp),
@@ -874,12 +873,10 @@ fun AddExerciseScreen(
                         onClose()
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
+                    colors = velonPrimaryButtonColors(),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
                         .testTag("confirm_add_exercise_btn"),
                 ) {
                     Text(
@@ -924,14 +921,9 @@ private fun NumericVelonField(
         label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        textStyle = VelonMono.md.copy(color = if (accentText) c.primary else c.onSurface),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = c.volt,
-            unfocusedBorderColor = c.outlineVariant,
-            focusedContainerColor = c.surfaceContainerLow,
-            unfocusedContainerColor = c.surfaceContainerLow,
-        ),
-        shape = RoundedCornerShape(12.dp),
+        textStyle = VelonTokens.mono.md.copy(color = if (accentText) c.primary else c.onSurface),
+        colors = velonInputColors(),
+        shape = RoundedCornerShape(18.dp),
         modifier = modifier,
     )
 }

@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,13 +61,13 @@ fun BuilderSoloCard(
 
     VelonCard(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(VelonTokens.radii.cardShape)
             .clickable(onClick = onEdit)
             .testTag("builder_solo_card_${solo.id}"),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(VelonTokens.components.card.padding),
+            verticalArrangement = Arrangement.spacedBy(VelonTokens.spacing.rowGap),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -83,21 +82,21 @@ fun BuilderSoloCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (assignedRoutine != null) c.secondaryContainer else c.tertiaryContainer,
+                        color = if (assignedRoutine != null) c.surfaceContainerHigh else c.gradientEnd,
                     ) {
                         Text(
                             text = assignedRoutine?.name ?: "Standalone",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (assignedRoutine != null) c.onSecondaryContainer else c.onTertiaryContainer,
+                            color = if (assignedRoutine != null) c.primary else c.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                         )
                     }
 
                     Text(
                         text = solo.name,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                         color = c.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -119,13 +118,13 @@ fun BuilderSoloCard(
                             Icon(
                                 imageVector = Icons.Filled.MusicNote,
                                 contentDescription = null,
-                                tint = c.volt,
+                                tint = c.primary,
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = "${tracks.size} song${if (tracks.size > 1) "s" else ""}${if (solo.loopMusic) " · Loop" else ""}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = c.volt,
+                                color = c.primary,
                             )
                         }
                     }
@@ -135,7 +134,7 @@ fun BuilderSoloCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(c.tertiaryContainer)
+                        .background(c.primary)
                         .clickable(onClick = onPlay)
                         .testTag("builder_play_solo_${solo.id}"),
                     contentAlignment = Alignment.Center,
@@ -143,8 +142,8 @@ fun BuilderSoloCard(
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = "Start ${solo.name}",
-                        tint = c.onTertiaryContainer,
-                        modifier = Modifier.size(26.dp),
+                        tint = c.onPrimary,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -161,11 +160,10 @@ fun BuilderSoloCard(
                         .clickable(onClick = onToggleDoneToday)
                         .testTag("builder_toggle_solo_done_${solo.id}"),
                     shape = CircleShape,
-                    color = if (solo.isCompletedToday) c.secondaryContainer else c.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, if (solo.isCompletedToday) c.secondary else c.outlineVariant),
+                    color = if (solo.isCompletedToday) c.success.copy(alpha = if (c.isDark) 0.24f else 0.16f) else c.surfaceContainerHigh,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -173,14 +171,14 @@ fun BuilderSoloCard(
                             Icon(
                                 imageVector = Icons.Filled.Check,
                                 contentDescription = null,
-                                tint = c.onSecondaryContainer,
+                                tint = c.success,
                                 modifier = Modifier.size(14.dp),
                             )
                         }
                         Text(
                             text = if (solo.isCompletedToday) "Done today" else "Mark done",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (solo.isCompletedToday) c.onSecondaryContainer else c.onSurface,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = if (solo.isCompletedToday) c.success else c.onSurface,
                         )
                     }
                 }
@@ -233,7 +231,8 @@ fun SoloRoutineAssignDialog(
     val c = VelonTokens.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.surfaceContainer,
+        shape = velonDialogShape(),
+        containerColor = velonDialogContainerColor(),
         title = {
             Text(
                 text = "Assign \"${solo.name}\"",
@@ -252,14 +251,13 @@ fun SoloRoutineAssignDialog(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(VelonTokens.radii.innerShape)
                         .clickable {
                             onSelectRoutine(0L)
                             onDismiss()
                         },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (standaloneSelected) c.tertiaryContainer else c.surfaceContainerLow,
-                    border = BorderStroke(1.dp, if (standaloneSelected) c.tertiary else c.outlineVariant),
+                    shape = VelonTokens.radii.innerShape,
+                    color = if (standaloneSelected) c.surfaceContainerHigh else c.background,
                 ) {
                     Row(
                         modifier = Modifier
@@ -288,14 +286,13 @@ fun SoloRoutineAssignDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(VelonTokens.radii.innerShape)
                             .clickable {
                                 onSelectRoutine(routine.id)
                                 onDismiss()
                             },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) c.primaryContainer else c.surfaceContainerLow,
-                        border = BorderStroke(1.dp, if (selected) c.primary else c.outlineVariant),
+                        shape = VelonTokens.radii.innerShape,
+                        color = if (selected) c.surfaceContainerHigh else c.background,
                     ) {
                         Row(
                             modifier = Modifier
@@ -327,10 +324,8 @@ fun SoloRoutineAssignDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.surfaceContainerHigh,
-                    contentColor = c.onSurface,
-                ),
+                shape = VelonTokens.components.button.shape,
+                colors = velonTonalButtonColors(),
             ) { Text("Close") }
         },
         dismissButton = {

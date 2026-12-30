@@ -8,18 +8,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,10 +97,10 @@ import com.example.data.WorkoutEntity
 import com.example.ui.components.StylizedTimerRing
 import com.example.ui.components.TimerAmbientGlow
 import com.example.ui.components.VelonCircleIconButton
+import com.example.ui.components.velonElevation
 import com.example.ui.components.formatTimeMmSs
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 import kotlinx.coroutines.delay
 
@@ -469,17 +464,17 @@ fun ActivePlayerScreen(
     val nextSetForLabel = (1..setsTotalForLabel).firstOrNull { !completedSets.contains(it) } ?: setsTotalForLabel
 
     val phaseLabel = when {
-        isPreparePhase -> "PREPARE"
-        isWorkoutBreakPhase -> "WORKOUT BREAK"
-        isRoundBreakPhase -> "ROUND BREAK"
-        isRepSetBreak -> "SET BREAK"
-        isBreakPhase -> "BREAK"
-        else -> "WORK"
+        isPreparePhase -> "Prepare"
+        isWorkoutBreakPhase -> "Workout break"
+        isRoundBreakPhase -> "Round break"
+        isRepSetBreak -> "Set break"
+        isBreakPhase -> "Break"
+        else -> "Work"
     }
     val rawPhaseColor = when {
-        isPreparePhase -> c.secondary
-        isAnyBreak -> c.tertiary
-        else -> c.volt
+        isPreparePhase -> c.prepare
+        isAnyBreak -> c.success
+        else -> c.primary
     }
     val phaseColor by animateColorAsState(
         targetValue = rawPhaseColor,
@@ -487,9 +482,9 @@ fun ActivePlayerScreen(
         label = "phaseColor",
     )
     val rawPhaseBadgeColor = when {
-        isPreparePhase -> c.secondary
-        isAnyBreak -> c.tertiary
-        else -> c.secondary
+        isPreparePhase -> c.prepare
+        isAnyBreak -> c.success
+        else -> c.primary
     }
     val phaseBadgeColor by animateColorAsState(
         targetValue = rawPhaseBadgeColor,
@@ -532,27 +527,17 @@ fun ActivePlayerScreen(
         else -> "Exercise ${currentStep.exerciseIndexInRound} of ${currentStep.exercisesInRound} in ${currentStep.roundTitle}"
     }
 
-    val pausedPulseTransition = rememberInfiniteTransition(label = "pausedBtnPulse")
-    val pausedBtnScale by pausedPulseTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pausedScale",
-    )
-
     val upNextCard: @Composable (Boolean) -> Unit = { compact ->
+        val cardShape = RoundedCornerShape(if (compact) 18.dp else 26.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(if (compact) 14.dp else 16.dp))
+                .velonElevation(cardShape, elevation = VelonTokens.elevation.card)
+                .clip(cardShape)
                 .clickable { advanceStep() }
                 .testTag("player_up_next_card"),
-            shape = RoundedCornerShape(if (compact) 14.dp else 16.dp),
+            shape = cardShape,
             color = c.surfaceContainer,
-            border = BorderStroke(1.dp, c.outlineVariant),
         ) {
             Row(
                 modifier = Modifier.padding(if (compact) 12.dp else 16.dp),
@@ -567,15 +552,15 @@ fun ActivePlayerScreen(
                 ) {
                     Text(
                         text = when {
-                            isPreparePhase -> "SKIP PREPARE"
-                            isRepSetBreak -> "SKIP REST · NEXT SET"
-                            isBreakPhase || isRoundBreakPhase -> "SKIP BREAK"
-                            nextStep != null -> "UP NEXT"
-                            nextFlowWorkoutTitle != null -> "NEXT WORKOUT"
-                            else -> "FINAL EXERCISE"
+                            isPreparePhase -> "Skip prepare"
+                            isRepSetBreak -> "Skip rest · Next set"
+                            isBreakPhase || isRoundBreakPhase -> "Skip break"
+                            nextStep != null -> "Up next"
+                            nextFlowWorkoutTitle != null -> "Next workout"
+                            else -> "Final exercise"
                         },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.secondary,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = c.primary,
                         maxLines = 1,
                     )
                     Text(
@@ -637,17 +622,12 @@ fun ActivePlayerScreen(
             }
 
             val playBgColor by animateColorAsState(
-                targetValue = if (isPreparePhase) c.secondaryContainer else c.primaryContainer,
+                targetValue = phaseColor,
                 animationSpec = tween(durationMillis = 360),
                 label = "playBg",
             )
             Box(
                 modifier = Modifier
-                    .graphicsLayer {
-                        val s = if (isPaused) pausedBtnScale else 1f
-                        scaleX = s
-                        scaleY = s
-                    }
                     .size(playSize)
                     .clip(CircleShape)
                     .background(playBgColor)
@@ -658,7 +638,7 @@ fun ActivePlayerScreen(
                 Icon(
                     imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                     contentDescription = if (isPaused) "Resume workout" else "Pause workout",
-                    tint = if (isPreparePhase) c.onSecondaryContainer else c.onPrimaryContainer,
+                    tint = c.onPrimary,
                     modifier = Modifier.size(if (playSize < 64.dp) 28.dp else 34.dp),
                 )
             }
@@ -691,10 +671,11 @@ fun ActivePlayerScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(velonScreenBackgroundColor()),
+            .background(velonScreenBackgroundColor())
+            .background(phaseColor.copy(alpha = 0.08f)),
         contentAlignment = Alignment.TopCenter,
     ) {
-        // Subtle ambient aura synced to active phase
+        // Subtle ambient stage (no-op in Calm theme)
         TimerAmbientGlow(
             phaseColor = phaseColor,
             isPaused = isPaused,
@@ -759,7 +740,7 @@ fun ActivePlayerScreen(
                         testTag = "player_exit_btn",
                     )
                     val trackColor = c.surfaceContainerHigh
-                    val fillColor = if (isAnyBreak) c.tertiary else c.volt
+                    val fillColor = if (isAnyBreak) c.tertiary else c.primary
                     Canvas(
                         modifier = Modifier
                             .weight(1f)
@@ -782,7 +763,7 @@ fun ActivePlayerScreen(
                     }
                     Text(
                         text = "$overallPercent%",
-                        style = VelonMono.sm,
+                        style = VelonTokens.mono.sm,
                         color = c.onSurfaceVariant,
                     )
                 }
@@ -846,19 +827,18 @@ fun ActivePlayerScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = phaseColor.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, phaseColor.copy(alpha = 0.45f)),
+                            color = phaseColor.copy(alpha = 0.14f),
                         ) {
                             Text(
                                 text = phaseLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = phaseColor,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                         if (flowLabel != null) {
                             Text(
-                                text = flowLabel.uppercase(),
+                                text = flowLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = c.primary,
                                 maxLines = 1,
@@ -874,7 +854,7 @@ fun ActivePlayerScreen(
                         )
                         Text(
                             text = "Loop ${currentStep.workoutLoopCurrent} of ${currentStep.workoutLoopTotal}",
-                            style = VelonMono.md,
+                            style = VelonTokens.mono.md,
                             color = c.secondary,
                         )
                         Text(
@@ -951,10 +931,11 @@ fun ActivePlayerScreen(
                         val isFinalRemainingSet = nextIncompleteSet != null && completedSets.size == setsTotal - 1
 
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .velonElevation(VelonTokens.radii.cardShape, elevation = VelonTokens.elevation.card),
+                            shape = VelonTokens.radii.cardShape,
                             color = c.surfaceContainer,
-                            border = BorderStroke(1.dp, c.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
@@ -994,7 +975,7 @@ fun ActivePlayerScreen(
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = "$currentReps",
-                                            style = VelonMono.heroMobile.copy(fontSize = 36.sp, lineHeight = 38.sp),
+                                            style = VelonTokens.mono.heroMobile.copy(fontSize = 36.sp, lineHeight = 38.sp),
                                             color = c.primary,
                                             modifier = Modifier.testTag("rep_count_text"),
                                         )
@@ -1029,18 +1010,19 @@ fun ActivePlayerScreen(
                                                 .minimumInteractiveComponentSize()
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .clickable { if (done) uncompleteRepSet(setNum) else completeRepSet(setNum) },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (done) c.secondaryContainer else c.surfaceContainerLow,
-                                            border = if (done) null else BorderStroke(1.dp, c.outlineVariant),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = if (done) c.success.copy(alpha = 0.16f) else c.background,
                                         ) {
                                             Box(
                                                 modifier = Modifier.padding(vertical = 8.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Text(
-                                                    text = if (done) "S$setNum ✓" else "S$setNum",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (done) c.onSecondaryContainer else c.onSurfaceVariant,
+                                                    text = if (done) "S$setNum done" else "S$setNum",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (done) FontWeight.SemiBold else FontWeight.Medium,
+                                                    ),
+                                                    color = if (done) c.success else c.onSurfaceVariant,
                                                 )
                                             }
                                         }
@@ -1148,7 +1130,7 @@ fun ActivePlayerScreen(
                             )
                             Text(
                                 text = "Loop ${currentStep.workoutLoopCurrent} of ${currentStep.workoutLoopTotal}",
-                                style = VelonMono.md,
+                                style = VelonTokens.mono.md,
                                 color = c.secondary,
                             )
                         }
@@ -1174,7 +1156,7 @@ fun ActivePlayerScreen(
                             )
                             Text(
                                 text = "$overallPercent%",
-                                style = VelonMono.md,
+                                style = VelonTokens.mono.md,
                                 color = c.onSurfaceVariant,
                             )
                         }
@@ -1192,8 +1174,7 @@ fun ActivePlayerScreen(
                     // Timed Timer / Rep Tracker Switcher
                     Surface(
                         shape = CircleShape,
-                        color = c.surfaceContainer,
-                        border = BorderStroke(1.dp, c.outlineVariant),
+                        color = c.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier
@@ -1201,23 +1182,35 @@ fun ActivePlayerScreen(
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            listOf("timed" to "Timed Timer", "reps" to "Rep Tracker").forEach { (mode, lbl) ->
+                            listOf("timed" to "Timed timer", "reps" to "Rep tracker").forEach { (mode, lbl) ->
                                 val active = viewMode == mode
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
+                                        .then(
+                                            if (active && !c.isDark) {
+                                                Modifier.velonElevation(
+                                                    VelonTokens.radii.pillShape,
+                                                    elevation = VelonTokens.components.segmented.activeElevation,
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .clip(CircleShape)
-                                        .background(if (active) c.primaryContainer else Color.Transparent)
+                                        .background(if (active) c.surfaceContainer else Color.Transparent)
                                         .clickable { switchModeTo(mode) }
-                                        .padding(vertical = 8.dp)
+                                        .padding(vertical = 10.dp)
                                         .testTag("player_mode_$mode"),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = lbl,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                        ),
+                                        color = if (active) c.primary else c.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -1286,10 +1279,11 @@ fun ActivePlayerScreen(
                         val nextIncompleteSet = (1..setsTotal).firstOrNull { !completedSets.contains(it) }
                         val isFinalRemainingSet = nextIncompleteSet != null && completedSets.size == setsTotal - 1
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .velonElevation(VelonTokens.radii.cardShape, elevation = VelonTokens.elevation.card),
+                            shape = VelonTokens.radii.cardShape,
                             color = c.surfaceContainer,
-                            border = BorderStroke(1.dp, c.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier.padding(24.dp),
@@ -1302,12 +1296,12 @@ fun ActivePlayerScreen(
                                 ) {
                                     Text(
                                         text = if (nextIncompleteSet != null) {
-                                            "REP-BASED · SET $nextIncompleteSet OF $setsTotal"
+                                            "Rep-based · Set $nextIncompleteSet of $setsTotal"
                                         } else {
-                                            "REP-BASED · ALL $setsTotal SETS DONE"
+                                            "Rep-based · All $setsTotal sets done"
                                         },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = c.tertiary,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                        color = c.primary,
                                     )
                                     Text(
                                         text = currentStep.exercise.name,
@@ -1342,7 +1336,7 @@ fun ActivePlayerScreen(
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = "$currentReps",
-                                            style = VelonMono.heroMobile,
+                                            style = VelonTokens.mono.heroMobile,
                                             color = c.primary,
                                             modifier = Modifier.testTag("rep_count_text"),
                                         )
@@ -1385,9 +1379,8 @@ fun ActivePlayerScreen(
                                                             if (done) uncompleteRepSet(setNum) else completeRepSet(setNum)
                                                         }
                                                         .testTag("rep_set_$setNum"),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = if (done) c.secondaryContainer else c.surfaceContainerLow,
-                                                    border = if (done) null else BorderStroke(1.dp, c.outlineVariant),
+                                                    shape = RoundedCornerShape(18.dp),
+                                                    color = if (done) c.success.copy(alpha = 0.16f) else c.background,
                                                 ) {
                                                     Row(
                                                         modifier = Modifier.padding(vertical = 10.dp),

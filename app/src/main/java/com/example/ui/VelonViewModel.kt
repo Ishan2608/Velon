@@ -237,7 +237,6 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
             routines = repo.getAllRoutines(),
             workouts = repo.getAllWorkouts(),
             solos = repo.getAllSoloActivities(),
-            flows = repo.getAllFlows(),
         )
     }
 
@@ -366,7 +365,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                 SessionLogEntity(
                     routineId = routineId,
                     workoutTitle = "$label Timer",
-                    durationSec = totalSec.coerceAtLeast(60),
+                    durationSec = totalSec.coerceAtLeast(1),
                     loopsCompleted = lapsCount,
                     repsLogged = 0,
                     workoutId = 0L,
@@ -1354,10 +1353,6 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setTheme(themeId: String) {
-        viewModelScope.launch { repo.setTheme(themeId) }
-    }
-
     fun setDarkMode(isDark: Boolean) {
         viewModelScope.launch { repo.setDarkMode(isDark) }
     }
@@ -1530,7 +1525,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
             repo.resetToDefaultData()
             selection.value = SelectionState()
             rescheduleReminders()
-            _toastMessage.value = "Routine schedule reset to defaults"
+            _toastMessage.value = "All data reset to defaults"
         }
     }
 

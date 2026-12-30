@@ -386,7 +386,6 @@ class VelonRepository(
 
     suspend fun adjustWeeklySessionsDone(delta: Int) = prefs.adjustWeeklySessionsDone(delta)
 
-    suspend fun setTheme(themeId: String) = prefs.setTheme(themeId)
     suspend fun setDarkMode(isDark: Boolean) = prefs.setDarkMode(isDark)
     suspend fun setSoundCues(enabled: Boolean) = prefs.setSoundCues(enabled)
     suspend fun setAutoRotate(enabled: Boolean) = prefs.setAutoRotate(enabled)
@@ -397,7 +396,6 @@ class VelonRepository(
 
     suspend fun getAllRoutines(): List<RoutineEntity> = dao.getAllRoutines()
     suspend fun getAllWorkouts(): List<WorkoutEntity> = dao.getAllWorkouts()
-    suspend fun getAllFlows(): List<WorkoutFlowEntity> = dao.getAllFlows()
     suspend fun getAllSoloActivities(): List<SoloActivityEntity> = dao.getAllSoloActivities()
 
     suspend fun insertTrackedValue(value: TrackedValueEntity): Long = dao.insertTrackedValue(value)

@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,10 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -65,21 +60,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import com.example.audio.SoloAudioState
 import com.example.ui.FocusMode
 import com.example.ui.FocusStopwatchState
 import com.example.ui.FocusTimerState
 import com.example.ui.VelonUiState
+import com.example.ui.components.StylizedTimerRing
 import com.example.ui.components.VelonBrandHeader
 import com.example.ui.components.VelonCard
+import com.example.ui.components.velonElevation
 import com.example.ui.components.velonScreenBackgroundColor
-import com.example.ui.theme.SourceCodeProFontFamily
-import com.example.ui.theme.VelonMono
+import com.example.ui.components.velonTonalButtonColors
 import com.example.ui.theme.VelonTokens
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private fun formatChronoMain(elapsedMs: Long): String {
     val totalSec = (elapsedMs / 1000L).coerceAtLeast(0L)
@@ -196,13 +190,13 @@ fun FocusStopwatchScreen(
 
     val dialProgress = ((elapsedMs % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
     val playBtnColor by animateColorAsState(
-        targetValue = if (stopwatch.isRunning) c.secondaryContainer else c.primaryContainer,
-        animationSpec = tween(180),
+        targetValue = if (stopwatch.isRunning) c.surfaceContainerHigh else c.primary,
+        animationSpec = tween(220),
         label = "focus_play_btn_bg",
     )
     val playBtnContent by animateColorAsState(
-        targetValue = if (stopwatch.isRunning) c.onSecondaryContainer else c.onPrimaryContainer,
-        animationSpec = tween(180),
+        targetValue = if (stopwatch.isRunning) c.primary else c.onPrimary,
+        animationSpec = tween(220),
         label = "focus_play_btn_fg",
     )
 
@@ -215,7 +209,7 @@ fun FocusStopwatchScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = VelonTokens.spacing.contentMaxWidth),
             contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -232,28 +226,28 @@ fun FocusStopwatchScreen(
                 ) {
                     val statusText = if (mode == FocusMode.Stopwatch) {
                         when {
-                            stopwatch.isRunning -> "LIVE"
-                            hasElapsed -> "PAUSED"
-                            else -> "READY"
+                            stopwatch.isRunning -> "Live"
+                            hasElapsed -> "Paused"
+                            else -> "Ready"
                         }
                     } else {
                         when {
-                            timer.isFinished -> "DONE"
-                            timer.isRunning -> "LIVE"
-                            timer.elapsedBeforePauseMs > 0L -> "PAUSED"
-                            else -> "READY"
+                            timer.isFinished -> "Done"
+                            timer.isRunning -> "Live"
+                            timer.elapsedBeforePauseMs > 0L -> "Paused"
+                            else -> "Ready"
                         }
                     }
                     val statusBg = when (statusText) {
-                        "DONE" -> c.success.copy(alpha = 0.2f)
-                        "LIVE" -> c.primaryContainer
-                        "PAUSED" -> c.secondaryContainer
+                        "Done" -> c.success.copy(alpha = 0.16f)
+                        "Live" -> c.primary.copy(alpha = 0.14f)
+                        "Paused" -> c.prepare.copy(alpha = 0.16f)
                         else -> c.surfaceContainerHigh
                     }
                     val statusFg = when (statusText) {
-                        "DONE" -> c.success
-                        "LIVE" -> c.onPrimaryContainer
-                        "PAUSED" -> c.onSecondaryContainer
+                        "Done" -> c.success
+                        "Live" -> c.primary
+                        "Paused" -> c.prepare
                         else -> c.onSurfaceVariant
                     }
 
@@ -264,13 +258,13 @@ fun FocusStopwatchScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Focus Time",
+                                text = "Focus time",
                                 style = MaterialTheme.typography.displayLarge,
                                 color = c.onSurface,
                             )
                             Text(
                                 text = if (mode == FocusMode.Stopwatch) {
-                                    "Precision stopwatch & split tracker"
+                                    "Stopwatch and split tracker"
                                 } else {
                                     "Countdown timer with optional music"
                                 },
@@ -285,39 +279,40 @@ fun FocusStopwatchScreen(
                             Text(
                                 text = statusText,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = SourceCodeProFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                 ),
                                 color = statusFg,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             )
                         }
                     }
 
                     // Mode toggle: Stopwatch | Timer
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(c.surfaceContainerHigh)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = c.surfaceContainerHigh,
                     ) {
-                        FocusModeSegment(
-                            label = "Stopwatch",
-                            selected = mode == FocusMode.Stopwatch,
-                            onClick = { onSelectMode(FocusMode.Stopwatch) },
-                            testTag = "focus_mode_stopwatch_btn",
-                            modifier = Modifier.weight(1f),
-                        )
-                        FocusModeSegment(
-                            label = "Timer",
-                            selected = mode == FocusMode.Timer,
-                            onClick = { onSelectMode(FocusMode.Timer) },
-                            testTag = "focus_mode_timer_btn",
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            FocusModeSegment(
+                                label = "Stopwatch",
+                                selected = mode == FocusMode.Stopwatch,
+                                onClick = { onSelectMode(FocusMode.Stopwatch) },
+                                testTag = "focus_mode_stopwatch_btn",
+                                modifier = Modifier.weight(1f),
+                            )
+                            FocusModeSegment(
+                                label = "Timer",
+                                selected = mode == FocusMode.Timer,
+                                onClick = { onSelectMode(FocusMode.Timer) },
+                                testTag = "focus_mode_timer_btn",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -365,7 +360,7 @@ fun FocusStopwatchScreen(
                     )
                 }
             } else {
-            // Chrono Dial Hero
+            // Calm Thin-Ring Dial Hero
             item {
                 Box(
                     modifier = Modifier
@@ -373,167 +368,28 @@ fun FocusStopwatchScreen(
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.86f)
-                            .widthIn(max = 310.dp)
-                            .aspectRatio(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val trackColor = c.surfaceContainerHigh
-                        val tickColor = c.outlineVariant.copy(alpha = 0.5f)
-                        val activeTickColor = c.primary.copy(alpha = 0.7f)
-                        val sweepColor = if (stopwatch.isRunning) c.primary else c.secondary
-                        val glowColor = c.primary.copy(alpha = if (stopwatch.isRunning) 0.14f else 0.05f)
-
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeW = 10.dp.toPx()
-                            val outerPad = 14.dp.toPx()
-                            val diameter = size.minDimension - outerPad * 2f
-                            val topLeft = Offset(
-                                (size.width - diameter) / 2f,
-                                (size.height - diameter) / 2f,
-                            )
-                            val arcSize = Size(diameter, diameter)
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            val radius = diameter / 2f
-
-                            // Soft subtle backdrop disk
-                            drawCircle(
-                                color = glowColor,
-                                radius = radius - strokeW * 1.4f,
-                                center = center,
-                            )
-
-                            // 60 fine chrono tick marks
-                            val innerTickBase = radius - strokeW - 10.dp.toPx()
-                            for (i in 0 until 60) {
-                                val angleDeg = -90f + i * 6f
-                                val rad = angleDeg * (PI / 180.0)
-                                val isMajor = i % 5 == 0
-                                val tickLen = if (isMajor) 8.dp.toPx() else 4.dp.toPx()
-                                val passed = i / 60f <= dialProgress && hasElapsed
-                                val start = Offset(
-                                    center.x + cos(rad).toFloat() * (innerTickBase - tickLen),
-                                    center.y + sin(rad).toFloat() * (innerTickBase - tickLen),
-                                )
-                                val end = Offset(
-                                    center.x + cos(rad).toFloat() * innerTickBase,
-                                    center.y + sin(rad).toFloat() * innerTickBase,
-                                )
-                                drawLine(
-                                    color = if (passed) activeTickColor else tickColor,
-                                    start = start,
-                                    end = end,
-                                    strokeWidth = if (isMajor) 2.2.dp.toPx() else 1.2.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                            }
-
-                            // Background track ring
-                            drawArc(
-                                color = trackColor,
-                                startAngle = 0f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokeW),
-                            )
-
-                            // Active sweeping progress arc (1 full rotation per minute)
-                            if (dialProgress > 0f) {
-                                drawArc(
-                                    color = sweepColor,
-                                    startAngle = -90f,
-                                    sweepAngle = dialProgress * 360f,
-                                    useCenter = false,
-                                    topLeft = topLeft,
-                                    size = arcSize,
-                                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                                )
-                            }
-
-                            // Marker dot at current second position
-                            val markerRad = (-90f + dialProgress * 360f) * (PI / 180.0)
-                            val markerCenter = Offset(
-                                center.x + cos(markerRad).toFloat() * radius,
-                                center.y + sin(markerRad).toFloat() * radius,
-                            )
-                            drawCircle(
-                                color = sweepColor,
-                                radius = 7.dp.toPx(),
-                                center = markerCenter,
-                            )
-                            drawCircle(
-                                color = c.background,
-                                radius = 3.dp.toPx(),
-                                center = markerCenter,
-                            )
-                        }
-
-                        // Central tabular time readout
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = stopwatch.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = SourceCodeProFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.6.sp,
-                                ),
-                                color = c.secondary,
-                            )
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    text = formatChronoMain(elapsedMs),
-                                    style = MaterialTheme.typography.displayLarge.copy(
-                                        fontFamily = SourceCodeProFontFamily,
-                                        fontSize = if (elapsedMs >= 3_600_000L) 36.sp else 48.sp,
-                                        lineHeight = if (elapsedMs >= 3_600_000L) 40.sp else 52.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-1.5).sp,
-                                    ),
-                                    color = c.onSurface,
-                                    modifier = Modifier.testTag("focus_timer_readout"),
-                                )
-                                Text(
-                                    text = formatChronoCentis(elapsedMs),
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = SourceCodeProFontFamily,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = if (stopwatch.isRunning) c.primary else c.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 6.dp),
-                                )
-                            }
-
-                            if (stopwatch.laps.isNotEmpty()) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = c.surfaceContainerHigh,
-                                ) {
-                                    Text(
-                                        text = "LAP ${stopwatch.laps.size + 1} · ${formatChronoFull(currentLapMs)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = SourceCodeProFontFamily,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = c.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.height(6.dp))
-                            }
-                        }
+                    val sublabel = if (stopwatch.laps.isNotEmpty()) {
+                        "Lap ${stopwatch.laps.size + 1} · ${formatChronoFull(currentLapMs)}"
+                    } else {
+                        stopwatch.label
                     }
+                    StylizedTimerRing(
+                        diameter = 276.dp,
+                        progress = dialProgress,
+                        remainingSeconds = (elapsedMs / 1000L).toInt(),
+                        phaseLabel = when {
+                            stopwatch.isRunning -> "Running"
+                            hasElapsed -> "Paused"
+                            else -> "Stopwatch"
+                        },
+                        ringSublabel = sublabel,
+                        phaseColor = if (stopwatch.isRunning) c.primary else c.prepare,
+                        phaseBadgeColor = if (stopwatch.isRunning) c.primary else c.onSurfaceVariant,
+                        isPreparePhase = false,
+                        isPaused = !stopwatch.isRunning && hasElapsed,
+                        overrideCenterText = formatChronoFull(elapsedMs),
+                        testTag = "focus_timer_readout",
+                    )
                 }
             }
 
@@ -658,12 +514,9 @@ fun FocusStopwatchScreen(
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onLogSession()
                             },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = c.secondaryContainer,
-                                contentColor = c.onSecondaryContainer,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                            shape = CircleShape,
+                            colors = velonTonalButtonColors(contentColor = c.primary),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -676,7 +529,7 @@ fun FocusStopwatchScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Save to Activity Log",
+                                text = "Save to activity log",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             )
                         }
@@ -698,19 +551,19 @@ fun FocusStopwatchScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             LapStatItem(
-                                label = "FASTEST",
+                                label = "Fastest",
                                 value = formatChronoFull(fastestSplitMs),
                                 accent = c.primary,
                                 modifier = Modifier.weight(1f),
                             )
                             LapStatItem(
-                                label = "AVERAGE",
+                                label = "Average",
                                 value = formatChronoFull(averageSplitMs),
                                 accent = c.onSurface,
                                 modifier = Modifier.weight(1f),
                             )
                             LapStatItem(
-                                label = "SLOWEST",
+                                label = "Slowest",
                                 value = formatChronoFull(slowestSplitMs),
                                 accent = c.warning,
                                 modifier = Modifier.weight(1f),
@@ -736,7 +589,7 @@ fun FocusStopwatchScreen(
                     )
                     Text(
                         text = "${stopwatch.laps.size} recorded",
-                        style = VelonMono.sm,
+                        style = VelonTokens.mono.sm,
                         color = c.onSurfaceVariant,
                     )
                 }
@@ -773,9 +626,9 @@ fun FocusStopwatchScreen(
                             .padding(horizontal = 28.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("LAP", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                        Text("SPLIT", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                        Text("TOTAL", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text("Lap", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text("Split", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text("Total", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                     }
                 }
 
@@ -808,7 +661,7 @@ fun FocusStopwatchScreen(
                             ) {
                                 Text(
                                     text = "#${lap.number.toString().padStart(2, '0')}",
-                                    style = VelonMono.md,
+                                    style = VelonTokens.mono.md,
                                     color = c.onSurfaceVariant,
                                 )
                                 if (isFastest || isSlowest) {
@@ -817,13 +670,13 @@ fun FocusStopwatchScreen(
                                         color = if (isFastest) c.primaryContainer else c.warning.copy(alpha = 0.18f),
                                     ) {
                                         Text(
-                                            text = if (isFastest) "BEST" else "SLOW",
+                                            text = if (isFastest) "Best" else "Slow",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                             ),
-                                            color = if (isFastest) c.onPrimaryContainer else c.warning,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            color = if (isFastest) c.primary else c.warning,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         )
                                     }
                                 }
@@ -831,13 +684,13 @@ fun FocusStopwatchScreen(
 
                             Text(
                                 text = "+${formatChronoFull(lap.splitMs)}",
-                                style = VelonMono.md.copy(fontWeight = FontWeight.Bold),
+                                style = VelonTokens.mono.md.copy(fontWeight = FontWeight.Bold),
                                 color = splitColor,
                             )
 
                             Text(
                                 text = formatChronoFull(lap.totalMs),
-                                style = VelonMono.sm,
+                                style = VelonTokens.mono.sm,
                                 color = c.onSurfaceVariant,
                             )
                         }
@@ -870,19 +723,29 @@ private fun FocusModeSegment(
 ) {
     val c = VelonTokens.colors
     val bg by animateColorAsState(
-        targetValue = if (selected) c.primaryContainer else c.surfaceContainerHigh,
-        animationSpec = tween(160),
+        targetValue = if (selected) c.surfaceContainer else Color.Transparent,
+        animationSpec = tween(220),
         label = "focus_mode_seg_bg",
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-        animationSpec = tween(160),
+        targetValue = if (selected) c.primary else c.onSurfaceVariant,
+        animationSpec = tween(220),
         label = "focus_mode_seg_fg",
     )
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (selected && !c.isDark) {
+                    Modifier.velonElevation(
+                        VelonTokens.radii.pillShape,
+                        elevation = VelonTokens.components.segmented.activeElevation,
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(CircleShape)
             .background(bg)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp)
@@ -892,7 +755,7 @@ private fun FocusModeSegment(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = fg,
         )
@@ -903,7 +766,7 @@ private fun FocusModeSegment(
 private fun LapStatItem(
     label: String,
     value: String,
-    accent: androidx.compose.ui.graphics.Color,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
@@ -914,15 +777,12 @@ private fun LapStatItem(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                letterSpacing = 0.8.sp,
-            ),
+            style = MaterialTheme.typography.labelSmall,
             color = c.onSurfaceVariant,
         )
         Text(
             text = value,
-            style = VelonMono.sm.copy(fontWeight = FontWeight.Bold),
+            style = VelonTokens.mono.sm.copy(fontWeight = FontWeight.SemiBold),
             color = accent,
             maxLines = 1,
         )

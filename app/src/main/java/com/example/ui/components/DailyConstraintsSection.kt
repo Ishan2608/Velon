@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.RoutineNoteDailyLogEntity
 import com.example.data.RoutineNoteEntity
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 @Composable
@@ -115,7 +112,7 @@ fun DailyConstraintsCard(
                             .let { mod ->
                                 if (note.type == "text") {
                                     mod
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(VelonTokens.radii.innerShape)
                                         .clickable {
                                             editingDailyNote = note
                                             draftDailyNoteText = todayText
@@ -123,16 +120,14 @@ fun DailyConstraintsCard(
                                         .testTag("daily_note_row_${note.id}")
                                 } else mod
                             },
-                        shape = RoundedCornerShape(14.dp),
-                        color = c.surfaceContainerLow,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = when {
-                                note.type == "counter" && todayCount >= note.dailyTarget -> c.secondary
-                                note.type == "yesno" && yesNoState == 1 -> c.secondary
-                                else -> c.outlineVariant
-                            },
-                        ),
+                        shape = VelonTokens.radii.innerShape,
+                        color = when {
+                            note.type == "counter" && todayCount >= note.dailyTarget ->
+                                c.success.copy(alpha = if (c.isDark) 0.16f else 0.12f)
+                            note.type == "yesno" && yesNoState == 1 ->
+                                c.success.copy(alpha = if (c.isDark) 0.16f else 0.12f)
+                            else -> c.background
+                        },
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -147,18 +142,18 @@ fun DailyConstraintsCard(
                             ) {
                                 Text(
                                     text = when (note.type) {
-                                        "counter" -> if (todayCount >= note.dailyTarget) "DAILY COUNTER · DONE" else "DAILY COUNTER"
+                                        "counter" -> if (todayCount >= note.dailyTarget) "Daily counter · Done" else "Daily counter"
                                         "yesno" -> when (yesNoState) {
-                                            1 -> "DAILY CHECK-IN · YES"
-                                            -1 -> "DAILY CHECK-IN · NO"
-                                            else -> "DAILY CHECK-IN"
+                                            1 -> "Daily check-in · Yes"
+                                            -1 -> "Daily check-in · No"
+                                            else -> "Daily check-in"
                                         }
-                                        else -> "DAILY NOTE"
+                                        else -> "Daily note"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = when (note.type) {
-                                        "yesno" -> if (yesNoState == 1) c.secondary else c.tertiary
-                                        "counter" -> c.secondary
+                                        "yesno" -> if (yesNoState == 1) c.success else c.onSurfaceVariant
+                                        "counter" -> if (todayCount >= note.dailyTarget) c.success else c.onSurfaceVariant
                                         else -> c.primary
                                     },
                                 )
@@ -196,13 +191,12 @@ fun DailyConstraintsCard(
                                         Surface(
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
-                                                .size(34.dp)
+                                                .size(36.dp)
                                                 .clip(CircleShape)
                                                 .clickable { onNoteCounterDelta(note, -1) }
                                                 .testTag("daily_counter_minus_${note.id}"),
                                             shape = CircleShape,
                                             color = c.surfaceContainerHigh,
-                                            border = BorderStroke(1.dp, c.outlineVariant),
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text("−", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
@@ -210,21 +204,21 @@ fun DailyConstraintsCard(
                                         }
                                         Text(
                                             text = "$todayCount/${note.dailyTarget}",
-                                            style = VelonMono.md,
-                                            color = if (todayCount >= note.dailyTarget) c.secondary else c.onSurface,
+                                            style = VelonTokens.mono.md,
+                                            color = if (todayCount >= note.dailyTarget) c.success else c.onSurface,
                                         )
                                         Surface(
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
-                                                .size(34.dp)
+                                                .size(36.dp)
                                                 .clip(CircleShape)
                                                 .clickable { onNoteCounterDelta(note, 1) }
                                                 .testTag("daily_counter_plus_${note.id}"),
                                             shape = CircleShape,
-                                            color = c.primaryContainer,
+                                            color = c.primary,
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Text("+", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
+                                                Text("+", style = MaterialTheme.typography.labelLarge, color = c.onPrimary)
                                             }
                                         }
                                     }
@@ -242,30 +236,22 @@ fun DailyConstraintsCard(
                                                     .testTag("daily_yesno_${note.id}_${lbl.lowercase()}"),
                                                 shape = CircleShape,
                                                 color = when {
-                                                    active && stateVal == 1 -> c.secondaryContainer
+                                                    active && stateVal == 1 -> c.success.copy(alpha = if (c.isDark) 0.28f else 0.2f)
                                                     active && stateVal == -1 -> c.errorContainer
                                                     else -> c.surfaceContainerHigh
                                                 },
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    when {
-                                                        active && stateVal == 1 -> c.secondary
-                                                        active && stateVal == -1 -> c.error
-                                                        else -> c.outlineVariant
-                                                    },
-                                                ),
                                             ) {
                                                 Text(
                                                     text = lbl,
                                                     style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                                     ),
                                                     color = when {
-                                                        active && stateVal == 1 -> c.onSecondaryContainer
+                                                        active && stateVal == 1 -> c.success
                                                         active && stateVal == -1 -> c.onErrorContainer
                                                         else -> c.onSurfaceVariant
                                                     },
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                                 )
                                             }
                                         }
@@ -291,17 +277,18 @@ fun DailyConstraintsCard(
     editingDailyNote?.let { note ->
         AlertDialog(
             onDismissRequest = { editingDailyNote = null },
-            containerColor = c.surfaceContainer,
+            shape = velonDialogShape(),
+            containerColor = velonDialogContainerColor(),
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "$dateLabel · DAILY NOTE",
+                        text = "$dateLabel · Daily note",
                         style = MaterialTheme.typography.labelSmall,
-                        color = c.tertiary,
+                        color = c.onSurfaceVariant,
                     )
                     Text(
                         text = note.prompt,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                         color = c.onSurface,
                     )
                 }
@@ -316,15 +303,8 @@ fun DailyConstraintsCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("daily_note_input"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = c.volt,
-                        unfocusedBorderColor = c.outlineVariant,
-                        focusedContainerColor = c.surfaceContainerLow,
-                        unfocusedContainerColor = c.surfaceContainerLow,
-                        focusedTextColor = c.onSurface,
-                        unfocusedTextColor = c.onSurface,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
+                    colors = velonInputColors(),
+                    shape = VelonTokens.components.input.shape,
                 )
             },
             confirmButton = {
@@ -333,11 +313,8 @@ fun DailyConstraintsCard(
                         onNoteTextSave(note, draftDailyNoteText)
                         editingDailyNote = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primaryContainer,
-                        contentColor = c.onPrimaryContainer,
-                    ),
-                    shape = CircleShape,
+                    colors = velonPrimaryButtonColors(),
+                    shape = VelonTokens.components.button.shape,
                     modifier = Modifier.testTag("save_daily_note_btn"),
                 ) {
                     Text("Save")

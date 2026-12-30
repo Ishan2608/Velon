@@ -1,6 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,28 +9,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
@@ -38,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,9 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
-import com.example.ui.theme.isSeasonalTheme
 
 enum class VelonTab(
     val route: String,
@@ -61,19 +50,95 @@ enum class VelonTab(
     val unselectedIcon: ImageVector,
     val testTag: String,
 ) {
-    Routine("routine", "Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_routine"),
-    Builder("builder", "Builder", Icons.Filled.FitnessCenter, Icons.Outlined.FitnessCenter, "nav_builder"),
-    Focus("focus", "Focus", Icons.Filled.Timer, Icons.Outlined.Timer, "nav_focus"),
-    Progress("progress", "Progress", Icons.Filled.Insights, Icons.Outlined.Insights, "nav_progress"),
+    Routine("routine", "Home", Icons.Outlined.Home, Icons.Outlined.Home, "nav_routine"),
+    Builder("builder", "Builder", Icons.Outlined.FitnessCenter, Icons.Outlined.FitnessCenter, "nav_builder"),
+    Focus("focus", "Focus", Icons.Outlined.Timer, Icons.Outlined.Timer, "nav_focus"),
+    Progress("progress", "Progress", Icons.Outlined.Insights, Icons.Outlined.Insights, "nav_progress"),
 }
 
 /**
- * Consistent camera-cutout / status-bar safe top padding across every screen.
+ * Full-width equal-segment control styled from `VelonTokens.components.segmented`.
  */
 @Composable
-fun Modifier.velonTopInset(): Modifier = this
-    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-    .padding(top = 16.dp)
+fun <T> VelonSegmentedControl(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    testTagPrefix: String? = null,
+    trackColor: Color? = null,
+) {
+    val c = VelonTokens.colors
+    val style = VelonTokens.components.segmented
+    val motion = VelonTokens.motion
+    val track = trackColor ?: c.surfaceContainerHigh
+    val shape = style.shape
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .velonOptionalBorder(style.borderWidth, c.outlineVariant, shape),
+        shape = shape,
+        color = track,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(style.trackPadding),
+            horizontalArrangement = Arrangement.spacedBy(style.trackPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { (value, label) ->
+                val isSelected = value == selected
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) c.surfaceContainer else Color.Transparent,
+                    animationSpec = tween(motion.normalMs),
+                    label = "segBg",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) c.primary else c.onSurfaceVariant,
+                    animationSpec = tween(motion.normalMs),
+                    label = "segText",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = style.itemMinHeight)
+                        .then(
+                            if (isSelected) {
+                                Modifier.velonElevation(shape = shape, elevation = style.activeElevation)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clip(shape)
+                        .background(bgColor)
+                        .clickable { onSelect(value) }
+                        .let { mod ->
+                            if (testTagPrefix != null) {
+                                mod.testTag("${testTagPrefix}_${label.lowercase().replace(" ", "_")}")
+                            } else {
+                                mod
+                            }
+                        }
+                        .padding(horizontal = VelonTokens.spacing.xs, vertical = VelonTokens.spacing.xs),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun VelonBrandHeader(
@@ -82,54 +147,58 @@ fun VelonBrandHeader(
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
+    val space = VelonTokens.spacing
+    val radii = VelonTokens.radii
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .velonTopInset()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = space.screenHorizontal, vertical = space.topBarVertical),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(space.rowGap),
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_velon_logo),
                 contentDescription = "Velon logo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp)),
+                    .size(34.dp)
+                    .clip(radii.logoShape),
             )
             Text(
-                text = "VELON",
+                text = "Velon",
                 style = MaterialTheme.typography.headlineMedium,
                 color = c.onSurface,
             )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(space.controlGap),
         ) {
             Surface(
-                shape = CircleShape,
+                shape = radii.pillShape,
                 color = c.surfaceContainerHigh,
+                border = VelonTokens.borders.strokeOrNull(VelonTokens.borders.pillWidth, c.outlineVariant),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = space.md, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(space.xxs),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.LocalFireDepartment,
+                        imageVector = Icons.Outlined.LocalFireDepartment,
                         contentDescription = "Current streak",
-                        tint = c.volt,
+                        tint = c.primary,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "${streakDays}d",
-                        style = VelonMono.md,
+                        text = "$streakDays d",
+                        style = VelonTokens.mono.sm,
                         color = c.primary,
                     )
                 }
@@ -153,14 +222,20 @@ fun VelonCircleIconButton(
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
+    containerColor: Color? = null,
+    tint: Color? = null,
 ) {
     val c = VelonTokens.colors
+    val style = VelonTokens.components.iconButton
+    val bg = containerColor ?: c.surfaceContainer
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(c.surfaceContainerHigh)
+            .size(style.visualSize)
+            .velonElevation(shape = style.shape, elevation = style.elevation)
+            .clip(style.shape)
+            .velonOptionalBorder(style.borderWidth, c.outlineVariant, style.shape)
+            .background(bg)
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center,
@@ -168,8 +243,8 @@ fun VelonCircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = c.onSurface,
-            modifier = Modifier.size(20.dp),
+            tint = tint ?: c.onSurface,
+            modifier = Modifier.size(style.iconSize),
         )
     }
 }
@@ -181,53 +256,63 @@ fun VelonBottomNavBar(
     modifier: Modifier = Modifier,
 ) {
     val c = VelonTokens.colors
-    Column(
+    val navStyle = VelonTokens.components.navBar
+    val motion = VelonTokens.motion
+    val navShape = RoundedCornerShape(topStart = navStyle.topCornerRadius, topEnd = navStyle.topCornerRadius)
+    val itemShape = RoundedCornerShape(navStyle.itemCornerRadius)
+
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .background(c.surfaceContainerLowest)
-            .navigationBarsPadding(),
+            .velonElevation(shape = navShape, elevation = navStyle.elevation),
+        shape = navShape,
+        color = c.surfaceContainer,
+        border = VelonTokens.borders.strokeOrNull(navStyle.borderWidth, c.outlineVariant),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = navStyle.horizontalPadding, vertical = navStyle.verticalPadding),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             VelonTab.entries.forEach { tab ->
                 val isSelected = currentRoute == tab.route
+                val itemColor by animateColorAsState(
+                    targetValue = if (isSelected) c.primary else c.onSurfaceVariant,
+                    animationSpec = tween(motion.normalMs),
+                    label = "navTint",
+                )
+                val itemBg = if (isSelected && navStyle.indicatorStyle == "pill") {
+                    c.surfaceContainerHigh
+                } else {
+                    Color.Transparent
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(itemShape)
+                        .background(itemBg)
                         .clickable { onNavigate(tab) }
                         .padding(vertical = 6.dp, horizontal = 2.dp)
                         .testTag(tab.testTag),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(VelonTokens.spacing.xxs),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(48.dp)
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .background(if (isSelected) c.secondaryContainer else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.label,
-                            tint = if (isSelected) c.onSecondaryContainer else c.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.label,
+                        tint = itemColor,
+                        modifier = Modifier.size(navStyle.iconSize),
+                    )
                     Text(
                         text = tab.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        style = VelonTokens.textRoles.navLabel.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         ),
-                        color = if (isSelected) c.primary else c.onSurfaceVariant,
+                        color = itemColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -244,30 +329,15 @@ fun VelonCard(
     content: @Composable () -> Unit,
 ) {
     val c = VelonTokens.colors
-    val d = VelonTokens.design
-    val seasonal = isSeasonalTheme(c.id)
-    val baseColor = containerColor ?: c.surfaceContainer
-    val resolvedColor = if (seasonal) {
-        baseColor.copy(alpha = if (c.isDark) 0.78f else 0.84f)
-    } else {
-        baseColor
-    }
-    val resolvedBorder = if (seasonal) {
-        BorderStroke(
-            width = 1.dp,
-            color = when (c.id) {
-                "winter" -> c.onSurface.copy(alpha = if (c.isDark) 0.16f else 0.28f)
-                else -> c.primary.copy(alpha = if (c.isDark) 0.22f else 0.26f)
-            },
-        )
-    } else {
-        null
-    }
+    val cardStyle = VelonTokens.components.card
+    val shape = RoundedCornerShape(cardStyle.cornerRadius)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(d.cardCornerDp),
-        color = resolvedColor,
-        border = resolvedBorder,
+        modifier = modifier
+            .fillMaxWidth()
+            .velonElevation(shape = shape, elevation = cardStyle.elevation),
+        shape = shape,
+        color = containerColor ?: c.surfaceContainer,
+        border = VelonTokens.borders.strokeOrNull(cardStyle.borderWidth, c.outlineVariant),
     ) {
         content()
     }
