@@ -100,6 +100,7 @@ fun WorkoutBuilderScreen(
     onSaveWorkout: (WorkoutEntity) -> Unit,
     onAddRound: (workoutId: Long, title: String, loopCount: Int, breakSec: Int) -> Unit,
     onUpdateRound: (RoundEntity) -> Unit,
+    onDeleteRound: (Long) -> Unit,
     onReorderRounds: (workoutId: Long, orderedIds: List<Long>) -> Unit,
     onUpdateExercise: (ExerciseEntity) -> Unit,
     onDeleteExercise: (Long) -> Unit,
@@ -314,6 +315,7 @@ fun WorkoutBuilderScreen(
     var newRoundBreak by remember { mutableStateOf("60") }
 
     var editingRound by remember { mutableStateOf<RoundEntity?>(null) }
+    var roundPendingDelete by remember { mutableStateOf<RoundEntity?>(null) }
     var editRoundTitle by remember { mutableStateOf("") }
     var editRoundLoops by remember { mutableStateOf("2") }
     var editRoundBreak by remember { mutableStateOf("60") }
@@ -829,6 +831,31 @@ fun WorkoutBuilderScreen(
                                                     )
                                                 }
                                             }
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = c.surfaceContainerHigh,
+                                                border = BorderStroke(1.dp, c.outlineVariant),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        roundPendingDelete = round
+                                                    }
+                                                    .testTag("delete_round_btn_${round.id}"),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.padding(8.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.DeleteOutline,
+                                                        contentDescription = "Delete round ${round.title}",
+                                                        tint = c.error,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1113,7 +1140,25 @@ fun WorkoutBuilderScreen(
         AlertDialog(
             onDismissRequest = { editingRound = null },
             containerColor = c.surfaceContainer,
-            title = { Text("Edit Round", color = c.onSurface, style = MaterialTheme.typography.titleLarge) },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Edit Round", color = c.onSurface, style = MaterialTheme.typography.titleLarge)
+                    IconButton(
+                        onClick = { roundPendingDelete = round },
+                        modifier = Modifier.testTag("dialog_delete_round_btn_${round.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "Delete round ${round.title}",
+                            tint = c.error,
+                        )
+                    }
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -1168,6 +1213,55 @@ fun WorkoutBuilderScreen(
             },
             dismissButton = {
                 TextButton(onClick = { editingRound = null }) {
+                    Text("Cancel", color = c.onSurfaceVariant)
+                }
+            },
+        )
+    }
+
+    roundPendingDelete?.let { round ->
+        val exInRoundCount = state.exercises.count { it.roundId == round.id }
+        AlertDialog(
+            onDismissRequest = { roundPendingDelete = null },
+            containerColor = c.surfaceContainer,
+            title = {
+                Text(
+                    text = "Delete \"${round.title}\"?",
+                    color = c.onSurface,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = if (exInRoundCount > 0) {
+                        "This will permanently remove this round and its $exInRoundCount exercise${if (exInRoundCount == 1) "" else "s"}."
+                    } else {
+                        "This will permanently remove this empty round from the workout."
+                    },
+                    color = c.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteRound(round.id)
+                        if (editingRound?.id == round.id) {
+                            editingRound = null
+                        }
+                        roundPendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.errorContainer,
+                        contentColor = c.onErrorContainer,
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_round_btn"),
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { roundPendingDelete = null }) {
                     Text("Cancel", color = c.onSurfaceVariant)
                 }
             },

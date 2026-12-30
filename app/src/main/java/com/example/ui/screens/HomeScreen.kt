@@ -59,6 +59,7 @@ import com.example.data.WEEKDAY_ORDER
 import com.example.data.WorkoutEntity
 import com.example.data.WorkoutFlowEntity
 import com.example.data.decodeMusicTracks
+import com.example.data.isFutureStart
 import com.example.data.isMainWorkout
 import com.example.data.isScheduledOn
 import com.example.data.isScheduledOnDay
@@ -138,6 +139,7 @@ fun HomeScreen(
             .sortedWith(compareBy({ it.sortOrder }, { it.id }))
     }
     val todayIso = remember { VelonReminderScheduler.todayIso() }
+    val isFutureRoutineStart = activeRoutine != null && activeRoutine.isFutureStart(todayIso)
     val routineNotes = remember(activeRoutine?.id, state.notes) {
         if (activeRoutine != null) {
             state.notes.filter { it.routineId == activeRoutine.id }
@@ -163,11 +165,15 @@ fun HomeScreen(
             log.workoutId == 0L && log.workoutTitle.equals(s.name, ignoreCase = true)
         }
 
-    val todayWorkouts = remember(routineWorkouts, todayShort) {
-        routineWorkouts.filter { it.isScheduledOn(todayShort) }
+    val todayWorkouts = remember(routineWorkouts, todayShort, isFutureRoutineStart) {
+        if (isFutureRoutineStart) emptyList()
+        else routineWorkouts.filter { it.isScheduledOn(todayShort) }
     }
-    val todaySolos = remember(routineSolos, todayShort) {
-        routineSolos.filter { it.assignedDaysCsv.isScheduledOnDay(todayShort) }
+    val todaySolos = remember(routineSolos, todayShort, isFutureRoutineStart) {
+        routineSolos.filter { s ->
+            val belongsToFutureRoutine = isFutureRoutineStart && activeRoutine != null && s.routineId == activeRoutine.id
+            !belongsToFutureRoutine && s.assignedDaysCsv.isScheduledOnDay(todayShort)
+        }
     }
 
     val routineFlows = remember(activeRoutine?.id, state.flows) {
@@ -179,8 +185,9 @@ fun HomeScreen(
     }
     val workoutsById = remember(routineWorkouts) { routineWorkouts.associateBy { it.id } }
 
-    val todayFlows = remember(routineFlows, workoutsById, todayShort) {
-        routineFlows.filter { flow ->
+    val todayFlows = remember(routineFlows, workoutsById, todayShort, isFutureRoutineStart) {
+        if (isFutureRoutineStart) emptyList()
+        else routineFlows.filter { flow ->
             val flowWorkouts = flow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
             flowWorkouts.size >= 2 && flowWorkouts.all { it.isScheduledOn(todayShort) }
         }
@@ -203,18 +210,47 @@ fun HomeScreen(
     val nextWorkout = remainingTodayWorkouts.firstOrNull()
     val nextSolo = if (nextFlow == null && nextWorkout == null) remainingTodaySolos.firstOrNull() else null
 
-    val upcomingNextDaySession = remember(routineWorkouts, routineSolos, todayShort) {
-        val startIdx = WEEKDAY_ORDER.indexOfFirst { it.equals(todayShort, ignoreCase = true) }.takeIf { it >= 0 } ?: 0
-        for (offset in 1..7) {
-            val dayKey = WEEKDAY_ORDER[(startIdx + offset) % 7]
-            val dayLabel = if (offset == 1) "Tomorrow" else dayKey
+    val upcomingNextDaySession = remember(routineWorkouts, routineSolos, routineFlows, workoutsById, todayShort, activeRoutine?.startDateIso, todayIso) {
+        val startIso = activeRoutine?.startDateIso?.trim().orEmpty()
+        val cal = Calendar.getInstance()
+        val isoFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val dayKeyFmt = SimpleDateFormat("EEE", Locale.ENGLISH)
+        val niceFmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+        for (offset in 1..14) {
+            cal.timeInMillis = todayStartMillis
+            cal.add(Calendar.DAY_OF_YEAR, offset)
+            val candidateIso = isoFmt.format(cal.time)
+            if (startIso.length == 10 && candidateIso < startIso) continue
+            val dayKey = dayKeyFmt.format(cal.time).take(3)
+            val dayLabel = if (offset == 1) "Tomorrow" else niceFmt.format(cal.time)
+            val f = routineFlows.firstOrNull { flow ->
+                val flowWorkouts = flow.orderedWorkoutIds().mapNotNull { workoutsById[it] }
+                flowWorkouts.size >= 2 && flowWorkouts.all { it.isScheduledOn(dayKey) }
+            }
             val w = routineWorkouts.firstOrNull { it.isScheduledOn(dayKey) }
             val s = routineSolos.firstOrNull { it.assignedDaysCsv.isScheduledOnDay(dayKey) }
-            if (w != null || s != null) {
+            val nextTitle = f?.name ?: w?.title ?: s?.name
+            if (nextTitle != null) {
                 return@remember Triple(dayLabel, w, s)
             }
         }
         null
+    }
+
+    val futureStartLabel = remember(activeRoutine?.startDateIso, todayStartMillis) {
+        val startIso = activeRoutine?.startDateIso?.trim().orEmpty()
+        val startCal = VelonReminderScheduler.parseIsoToCalendar(startIso) ?: return@remember startIso
+        val tomorrowCal = Calendar.getInstance().apply {
+            timeInMillis = todayStartMillis
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val isoFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val niceFmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+        if (isoFmt.format(startCal.time) == isoFmt.format(tomorrowCal.time)) {
+            "Tomorrow (${SimpleDateFormat("EEE", Locale.ENGLISH).format(startCal.time)})"
+        } else {
+            niceFmt.format(startCal.time)
+        }
     }
 
     var pendingSoloMusicPrompt by remember { mutableStateOf<SoloActivityEntity?>(null) }
@@ -420,6 +456,51 @@ fun HomeScreen(
                                             color = c.onSurface,
                                         )
                                     }
+                                }
+                            }
+                        }
+                    } else if (isFutureRoutineStart && nextSolo == null) {
+                        val nextSessionTitle = upcomingNextDaySession?.let { (_, w, s) -> w?.title ?: s?.name }
+                        val nextSessionDay = upcomingNextDaySession?.first
+                        VelonCard(containerColor = c.surfaceContainerLow) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "STARTS $futureStartLabel".uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = c.primary,
+                                    )
+                                    Text(
+                                        text = nextSessionTitle ?: activeRoutine.name,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = c.onSurface,
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append("${activeRoutine.name} starts $futureStartLabel. ")
+                                            if (nextSessionDay != null && nextSessionTitle != null) {
+                                                append("First up: $nextSessionDay. ")
+                                            }
+                                            append("Today ($todayShort) does not count.")
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { onOpenRoutineDetails(activeRoutine.id) },
+                                    modifier = Modifier.testTag("home_future_routine_open_btn"),
+                                ) {
+                                    Text("View", color = c.primary)
                                 }
                             }
                         }
@@ -814,8 +895,8 @@ fun HomeScreen(
                 }
             }
 
-            // Today's Daily Constraints (counters, yes/no check-ins, daily notes)
-            if (activeRoutine != null && routineNotes.isNotEmpty()) {
+            // Today's Daily Constraints (hidden when the active routine starts on a future date)
+            if (activeRoutine != null && !isFutureRoutineStart && routineNotes.isNotEmpty()) {
                 item(key = "home_daily_constraints") {
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         DailyConstraintsCard(
@@ -916,15 +997,28 @@ fun HomeScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
+                                            val routineIsFuture = routine.isFutureStart(todayIso)
                                             Surface(
                                                 shape = CircleShape,
-                                                color = if (isSelected) c.secondaryContainer else c.surfaceContainerHigh,
-                                                border = if (isSelected) null else BorderStroke(1.dp, c.outlineVariant),
+                                                color = when {
+                                                    routineIsFuture -> c.primaryContainer.copy(alpha = 0.7f)
+                                                    isSelected -> c.secondaryContainer
+                                                    else -> c.surfaceContainerHigh
+                                                },
+                                                border = if (isSelected || routineIsFuture) null else BorderStroke(1.dp, c.outlineVariant),
                                             ) {
                                                 Text(
-                                                    text = if (isSelected) "Active" else "Scheduled",
+                                                    text = when {
+                                                        routineIsFuture -> "Starts ${VelonReminderScheduler.formatIsoShort(routine.startDateIso)}"
+                                                        isSelected -> "Active"
+                                                        else -> "Scheduled"
+                                                    },
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = if (isSelected) c.onSecondaryContainer else c.onSurfaceVariant,
+                                                    color = when {
+                                                        routineIsFuture -> c.onPrimaryContainer
+                                                        isSelected -> c.onSecondaryContainer
+                                                        else -> c.onSurfaceVariant
+                                                    },
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                                 )
                                             }

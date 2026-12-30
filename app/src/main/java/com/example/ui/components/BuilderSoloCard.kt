@@ -48,6 +48,7 @@ fun BuilderSoloCard(
     assignedRoutine: RoutineEntity?,
     canAssignRoutine: Boolean,
     onPlay: () -> Unit,
+    onEdit: () -> Unit = {},
     onToggleDoneToday: () -> Unit,
     onOpenAssignDialog: () -> Unit,
     onRequestDelete: () -> Unit,
@@ -59,7 +60,12 @@ fun BuilderSoloCard(
     val tracks = remember(solo.musicTracksJson) { decodeMusicTracks(solo.musicTracksJson) }
     val timeLabel = if (is24h) solo.reminderTime else formatTime12Hour(solo.reminderTime)
 
-    VelonCard(modifier = modifier.testTag("builder_solo_card_${solo.id}")) {
+    VelonCard(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onEdit)
+            .testTag("builder_solo_card_${solo.id}"),
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

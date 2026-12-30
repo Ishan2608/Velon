@@ -58,6 +58,7 @@ import com.example.data.SoloActivityEntity
 import com.example.data.WorkoutEntity
 import com.example.data.WorkoutFlowEntity
 import com.example.data.decodeMusicTracks
+import com.example.data.isFutureStart
 import com.example.data.isMainWorkout
 import com.example.data.isScheduledOn
 import com.example.data.isScheduledOnDay
@@ -245,9 +246,15 @@ fun RoutineDetailsScreen(
                                 .padding(end = 10.dp),
                         )
                         Text(
-                            text = "Dec 22 – 28",
+                            text = if (currentRoutine.isFutureStart(todayIso)) {
+                                "Starts ${VelonReminderScheduler.formatIsoShort(currentRoutine.startDateIso)}"
+                            } else if (currentRoutine.startDateIso.length == 10) {
+                                "Started ${VelonReminderScheduler.formatIsoShort(currentRoutine.startDateIso)}"
+                            } else {
+                                "Started ${currentRoutine.startedLabel}"
+                            },
                             style = MaterialTheme.typography.labelMedium,
-                            color = c.onSurfaceVariant,
+                            color = if (currentRoutine.isFutureStart(todayIso)) c.primary else c.onSurfaceVariant,
                         )
                     }
 

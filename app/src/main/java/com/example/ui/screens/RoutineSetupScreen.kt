@@ -81,6 +81,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
@@ -123,6 +124,7 @@ fun RoutineSetupScreen(
     onRemoveWorkoutFromRoutine: (WorkoutEntity) -> Unit,
     onReorderRoutineWorkouts: (routineId: Long, orderedIds: List<Long>) -> Unit,
     onAddSolo: () -> Unit,
+    onAssignSoloToRoutine: (SoloActivityEntity, Long) -> Unit = { _, _ -> },
     onRemoveSoloFromRoutine: (SoloActivityEntity) -> Unit,
     onAddNote: (prompt: String, type: String, target: Int) -> Unit,
     onUpdateNote: (RoutineNoteEntity) -> Unit,
@@ -153,6 +155,13 @@ fun RoutineSetupScreen(
     val routineSolos = if (currentRoutine != null) {
         state.soloActivities.filter { it.routineId == currentRoutine.id }
     } else emptyList()
+    val availableSolos = remember(currentRoutine?.id, state.soloActivities) {
+        if (currentRoutine != null) {
+            state.soloActivities
+                .filter { it.routineId != currentRoutine.id }
+                .sortedWith(compareBy({ if (it.routineId == 0L) 0 else 1 }, { it.sortOrder }, { it.id }))
+        } else emptyList()
+    }
     val routineNotes = if (currentRoutine != null) {
         state.notes.filter { it.routineId == currentRoutine.id }
     } else emptyList()
@@ -1196,6 +1205,117 @@ fun RoutineSetupScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Add Existing Solo Activities
+                if (currentRoutine != null && availableSolos.isNotEmpty()) {
+                    item(key = "add_existing_solos") {
+                        VelonCard {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "ADD EXISTING SOLO ACTIVITY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.tertiary,
+                                )
+                                availableSolos.forEach { solo ->
+                                    val otherRoutineName = if (solo.routineId != 0L) {
+                                        state.routines.firstOrNull { it.id == solo.routineId }?.name
+                                    } else null
+                                    val tracks = remember(solo.musicTracksJson) { decodeMusicTracks(solo.musicTracksJson) }
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = c.surfaceContainerLow,
+                                        border = BorderStroke(1.dp, c.outlineVariant),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(end = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Text(
+                                                    text = solo.name,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = c.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = buildString {
+                                                        append("${solo.durationMin} min")
+                                                        if (otherRoutineName != null) append(" · In $otherRoutineName")
+                                                        else append(" · Standalone")
+                                                        if (tracks.isNotEmpty()) append(" · ${tracks.size} track${if (tracks.size > 1) "s" else ""}")
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = c.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            Surface(
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(CircleShape)
+                                                    .clickable { onAssignSoloToRoutine(solo, currentRoutine.id) }
+                                                    .testTag("assign_existing_solo_${solo.id}"),
+                                                shape = CircleShape,
+                                                color = c.tertiaryContainer,
+                                            ) {
+                                                Text(
+                                                    text = "+ Add",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = c.onTertiaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Create & Add New Solo Activity CTA
+                item(key = "create_and_add_solo_cta") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = onAddSolo)
+                            .testTag("setup_create_solo_card_btn"),
+                        shape = RoundedCornerShape(20.dp),
+                        color = c.surfaceContainerLow,
+                        border = BorderStroke(1.dp, c.outline),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AddCircle,
+                                contentDescription = null,
+                                tint = c.tertiary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "  Create & Add New Solo Activity",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = c.tertiary,
+                            )
                         }
                     }
                 }

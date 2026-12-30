@@ -33,20 +33,22 @@ class VelonRepository(
 
     suspend fun seedIfEmpty() {
         if (!prefs.isInitialized()) {
-            if (dao.getAllRoutines().isEmpty()) {
-                seedDefaultData()
-            } else {
-                ensureDefaultQuotesPresent()
-            }
+            seedDefaultData()
             prefs.setInitialized(true)
             prefs.setProgressSeedCleanupDone(true)
             prefs.setDefaultQuotesSeeded(true)
+            prefs.setCleanSlateDefaultDone(true)
         } else {
             if (!prefs.isProgressSeedCleanupDone()) {
                 cleanupLegacySeededProgressEntries()
                 prefs.setProgressSeedCleanupDone(true)
             }
-            if (!prefs.isDefaultQuotesSeeded()) {
+            if (!prefs.isCleanSlateDefaultDone()) {
+                removeLegacySeededSampleData()
+                ensureDefaultQuotesPresent()
+                prefs.setCleanSlateDefaultDone(true)
+                prefs.setDefaultQuotesSeeded(true)
+            } else if (!prefs.isDefaultQuotesSeeded()) {
                 ensureDefaultQuotesPresent()
                 prefs.setDefaultQuotesSeeded(true)
             }
@@ -146,239 +148,60 @@ class VelonRepository(
         seedDefaultData()
     }
 
+    private suspend fun removeLegacySeededSampleData() {
+        val legacyRoutineNames = setOf(
+            "Strength & Mobility",
+            "Morning Cut",
+            "4-Week Foundation",
+            "Couch to 5K Walk",
+        )
+        val legacyWorkoutTitles = setOf(
+            "Isometric Holds",
+            "Upper Power & Core",
+            "Metabolic Ignition",
+        )
+        val legacySoloNames = setOf(
+            "40-Min Brisk Walk",
+            "20-Min Mobility Flow",
+            "45-Min Easy Walk",
+            "30-Min Incline Walk",
+        )
+        val legacyNotePrompts = setOf(
+            "Walk after each meal",
+            "Avoided sugar in tea today?",
+            "Drink 3L water",
+        )
+
+        val routinesToDelete = dao.getAllRoutines().filter { it.name in legacyRoutineNames }
+        val legacyRoutineIds = routinesToDelete.map { it.id }.toSet()
+
+        dao.getAllWorkouts()
+            .filter { it.title in legacyWorkoutTitles || it.routineId in legacyRoutineIds }
+            .forEach { w -> deleteWorkout(w.id) }
+
+        dao.getAllSoloActivities()
+            .filter { it.name in legacySoloNames || it.routineId in legacyRoutineIds }
+            .forEach { s -> dao.deleteSoloActivity(s.id) }
+
+        dao.getAllNotes()
+            .filter { it.prompt in legacyNotePrompts || it.routineId in legacyRoutineIds }
+            .forEach { n -> deleteNote(n.id) }
+
+        dao.getAllFlows()
+            .filter { it.routineId in legacyRoutineIds }
+            .forEach { f -> dao.deleteFlow(f.id) }
+
+        routinesToDelete.forEach { r -> dao.deleteRoutine(r.id) }
+
+        cleanupLegacySeededProgressEntries()
+
+        if (dao.getAllSessionLogs().isEmpty()) {
+            prefs.clearAllStats()
+        }
+    }
+
     private suspend fun seedDefaultData() {
-        // Active Routine 1: Strength & Mobility
-        val strengthId = dao.insertRoutine(
-            RoutineEntity(
-                name = "Strength & Mobility",
-                startedLabel = "Nov 10",
-                weeksActive = 6,
-                sortOrder = 0,
-            )
-        )
-        // Active Routine 2: Morning Cut
-        val morningCutId = dao.insertRoutine(
-            RoutineEntity(
-                name = "Morning Cut",
-                startedLabel = "Dec 1",
-                weeksActive = 3,
-                sortOrder = 1,
-            )
-        )
-        // Completed Vault Routines
-        dao.insertRoutine(
-            RoutineEntity(
-                name = "4-Week Foundation",
-                startedLabel = "Oct 11",
-                weeksActive = 4,
-                isCompleted = true,
-                completedDateLabel = "Completed Nov 8",
-                completedSummaryMeta = "24 workouts · 92% notes",
-                sortOrder = 10,
-            )
-        )
-        dao.insertRoutine(
-            RoutineEntity(
-                name = "Couch to 5K Walk",
-                startedLabel = "Sep 1",
-                weeksActive = 6,
-                isCompleted = true,
-                completedDateLabel = "Completed Oct 12",
-                completedSummaryMeta = "18 solo walks · 12h",
-                sortOrder = 11,
-            )
-        )
-
-        // Workout 1 for Strength & Mobility
-        val w1 = dao.insertWorkout(
-            WorkoutEntity(
-                routineId = strengthId,
-                title = "Isometric Holds",
-                description = "Full-body core and lower body endurance circuit",
-                loopCount = 3,
-                assignedDaysCsv = "Mon,Wed,Fri",
-                reminderTime = "07:30",
-                notes = "Keep core braced during wall sits. Hydrate 15 min before starting.",
-                sortOrder = 0,
-            )
-        )
-        val r1 = dao.insertRound(
-            RoundEntity(
-                workoutId = w1,
-                title = "Lower Body",
-                loopCount = 2,
-                breakSec = 90,
-                sortOrder = 0,
-            )
-        )
-        dao.insertExercise(ExerciseEntity(roundId = r1, name = "Jumping Jacks", type = "timed", workSec = 45, breakSec = 5, sortOrder = 0))
-        dao.insertExercise(ExerciseEntity(roundId = r1, name = "Wall Sit", type = "timed", workSec = 60, breakSec = 15, sortOrder = 1))
-        dao.insertExercise(ExerciseEntity(roundId = r1, name = "Bulgarian Split Squat", type = "reps", sets = 3, targetReps = 12, breakSec = 30, sortOrder = 2))
-
-        val r2 = dao.insertRound(
-            RoundEntity(
-                workoutId = w1,
-                title = "Upper & Core",
-                loopCount = 2,
-                breakSec = 60,
-                sortOrder = 1,
-            )
-        )
-        dao.insertExercise(ExerciseEntity(roundId = r2, name = "Push-ups", type = "reps", sets = 3, targetReps = 15, breakSec = 30, sortOrder = 0))
-        dao.insertExercise(ExerciseEntity(roundId = r2, name = "Forearm Plank", type = "timed", workSec = 45, breakSec = 15, sortOrder = 1))
-
-        // Workout 2 for Strength & Mobility
-        val w2 = dao.insertWorkout(
-            WorkoutEntity(
-                routineId = strengthId,
-                title = "Upper Power & Core",
-                description = "Controlled tempo push, pull, and anti-rotation work",
-                loopCount = 2,
-                assignedDaysCsv = "Tue,Thu,Sat",
-                reminderTime = "18:00",
-                notes = "Control eccentric tempo on push-ups. Use 90s rest between heavy rounds.",
-                sortOrder = 1,
-            )
-        )
-        val r3 = dao.insertRound(
-            RoundEntity(
-                workoutId = w2,
-                title = "Push & Pull",
-                loopCount = 2,
-                breakSec = 75,
-                sortOrder = 0,
-            )
-        )
-        dao.insertExercise(ExerciseEntity(roundId = r3, name = "Tempo Push-ups", type = "reps", sets = 3, targetReps = 12, breakSec = 30, sortOrder = 0))
-        dao.insertExercise(ExerciseEntity(roundId = r3, name = "Bicep Curls", type = "reps", sets = 3, targetReps = 12, breakSec = 30, sortOrder = 1))
-        val r4 = dao.insertRound(
-            RoundEntity(
-                workoutId = w2,
-                title = "Core Finisher",
-                loopCount = 2,
-                breakSec = 45,
-                sortOrder = 1,
-            )
-        )
-        dao.insertExercise(ExerciseEntity(roundId = r4, name = "Forearm Plank", type = "timed", workSec = 60, breakSec = 15, sortOrder = 0))
-        dao.insertExercise(ExerciseEntity(roundId = r4, name = "Hollow Hold", type = "timed", workSec = 35, breakSec = 15, sortOrder = 1))
-
-        // Morning Cut Workout
-        val w3 = dao.insertWorkout(
-            WorkoutEntity(
-                routineId = morningCutId,
-                title = "Metabolic Ignition",
-                description = "Fast 18-minute morning conditioning circuit",
-                loopCount = 2,
-                assignedDaysCsv = "Mon,Tue,Thu,Fri",
-                reminderTime = "06:45",
-                notes = "Light joint warm-up for 2 minutes before round 1.",
-                sortOrder = 0,
-            )
-        )
-        val r5 = dao.insertRound(
-            RoundEntity(
-                workoutId = w3,
-                title = "Sweat Circuit",
-                loopCount = 3,
-                breakSec = 45,
-                sortOrder = 0,
-            )
-        )
-        dao.insertExercise(ExerciseEntity(roundId = r5, name = "Jumping Jacks", type = "timed", workSec = 40, breakSec = 10, sortOrder = 0))
-        dao.insertExercise(ExerciseEntity(roundId = r5, name = "Mountain Climbers", type = "timed", workSec = 35, breakSec = 15, sortOrder = 1))
-        dao.insertExercise(ExerciseEntity(roundId = r5, name = "Bodyweight Squats", type = "reps", sets = 2, targetReps = 20, breakSec = 20, sortOrder = 2))
-
-        // Solo Activities
-        dao.insertSoloActivity(
-            SoloActivityEntity(
-                routineId = strengthId,
-                name = "40-Min Brisk Walk",
-                durationMin = 40,
-                subtitle = "Zone 2 recovery",
-                assignedDaysCsv = "Mon,Fri",
-                loggedCount = 3,
-                weeklyGoal = 3,
-                sortOrder = 0,
-            )
-        )
-        dao.insertSoloActivity(
-            SoloActivityEntity(
-                routineId = strengthId,
-                name = "20-Min Mobility Flow",
-                durationMin = 20,
-                subtitle = "Hip & shoulder",
-                assignedDaysCsv = "Wed",
-                loggedCount = 1,
-                weeklyGoal = 2,
-                sortOrder = 1,
-            )
-        )
-        dao.insertSoloActivity(
-            SoloActivityEntity(
-                routineId = strengthId,
-                name = "45-Min Easy Walk",
-                durationMin = 45,
-                subtitle = "Recovery day",
-                assignedDaysCsv = "Sun",
-                loggedCount = 1,
-                weeklyGoal = 1,
-                sortOrder = 2,
-            )
-        )
-        dao.insertSoloActivity(
-            SoloActivityEntity(
-                routineId = morningCutId,
-                name = "30-Min Incline Walk",
-                durationMin = 30,
-                subtitle = "Steady cardio",
-                assignedDaysCsv = "Wed,Sat",
-                loggedCount = 2,
-                weeklyGoal = 2,
-                sortOrder = 0,
-            )
-        )
-
-        // Daily Notes & Constraints (values are tracked per-day in routine_note_daily_logs)
-        dao.insertNote(
-            RoutineNoteEntity(
-                routineId = strengthId,
-                prompt = "Walk after each meal",
-                type = "counter",
-                dailyTarget = 3,
-                currentCount = 0,
-                yesNoValue = false,
-                adherenceLogged = 0,
-                adherenceTotal = 7,
-                sortOrder = 0,
-            )
-        )
-        dao.insertNote(
-            RoutineNoteEntity(
-                routineId = strengthId,
-                prompt = "Avoided sugar in tea today?",
-                type = "yesno",
-                yesNoValue = false,
-                adherenceLogged = 0,
-                adherenceTotal = 7,
-                sortOrder = 1,
-            )
-        )
-        dao.insertNote(
-            RoutineNoteEntity(
-                routineId = morningCutId,
-                prompt = "Drink 3L water",
-                type = "counter",
-                dailyTarget = 6,
-                currentCount = 0,
-                yesNoValue = false,
-                adherenceLogged = 0,
-                adherenceTotal = 7,
-                sortOrder = 0,
-            )
-        )
-
-        // Built-in Quotes
+        // Clean slate by default: no sample routines, workouts, solo activities, logs, or progress.
         seedBuiltInQuotes()
     }
 

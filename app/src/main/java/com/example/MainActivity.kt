@@ -313,6 +313,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                 vm.setTargetSoloRoutine(state.currentRoutine?.id ?: 0L)
                                 navController.navigate("add_exercise/solo")
                             },
+                            onAssignSoloToRoutine = vm::assignSoloToRoutine,
                             onRemoveSoloFromRoutine = { solo ->
                                 vm.assignSoloToRoutine(solo, 0L)
                             },
@@ -348,6 +349,9 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                 vm.setTargetSoloRoutine(0L)
                                 navController.navigate("add_exercise/solo")
                             },
+                            onEditSolo = { soloId ->
+                                navController.navigate("edit_solo/$soloId")
+                            },
                             onStartSolo = { solo, playMusic, loopMusic ->
                                 vm.updateSoloActivity(solo.copy(loopMusic = loopMusic))
                                 vm.openSoloPlayer(solo.id)
@@ -371,6 +375,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             onSaveWorkout = vm::saveWorkout,
                             onAddRound = vm::addRound,
                             onUpdateRound = vm::updateRound,
+                            onDeleteRound = vm::deleteRound,
                             onReorderRounds = vm::reorderRounds,
                             onUpdateExercise = vm::updateExercise,
                             onDeleteExercise = vm::deleteExercise,
@@ -417,6 +422,37 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                                 )
                             },
                         )
+                    }
+
+                    composable(
+                        route = "edit_solo/{soloId}",
+                        arguments = listOf(navArgument("soloId") { type = NavType.LongType }),
+                    ) { entry ->
+                        val soloId = entry.arguments?.getLong("soloId") ?: 0L
+                        val solo = state.soloActivities.firstOrNull { it.id == soloId }
+                        if (solo != null) {
+                            AddExerciseScreen(
+                                roundTitle = "",
+                                initialMode = "solo",
+                                routines = state.activeRoutines,
+                                editingSolo = solo,
+                                onClose = { navController.popBackStack() },
+                                onAddTimedOrRep = { _, _, _, _, _, _ -> },
+                                onAddSolo = { soloName, durationMin, daysCsv, musicTracksJson, loopMusic, reminderTime, routineId ->
+                                    vm.updateSoloActivity(
+                                        solo.copy(
+                                            name = soloName.trim().ifBlank { solo.name },
+                                            durationMin = durationMin.coerceIn(1, 300),
+                                            assignedDaysCsv = daysCsv,
+                                            musicTracksJson = musicTracksJson,
+                                            loopMusic = loopMusic,
+                                            reminderTime = reminderTime,
+                                            routineId = routineId,
+                                        )
+                                    )
+                                },
+                            )
+                        }
                     }
 
                     composable(

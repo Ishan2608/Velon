@@ -66,8 +66,11 @@ import androidx.compose.ui.unit.dp
 import com.example.audio.persistAudioReadPermission
 import com.example.audio.resolveAudioDisplayName
 import com.example.data.RoutineEntity
+import com.example.data.SoloActivityEntity
 import com.example.data.SoloMusicTrack
+import com.example.data.decodeMusicTracks
 import com.example.data.encodeMusicTracks
+import com.example.data.parseDaysList
 import com.example.ui.components.VelonCard
 import com.example.ui.components.VelonCircleIconButton
 import com.example.ui.components.VelonTimePickerDialog
@@ -100,6 +103,7 @@ fun AddExerciseScreen(
     initialMode: String = "timed",
     routines: List<RoutineEntity> = emptyList(),
     initialSoloRoutineId: Long = 0L,
+    editingSolo: SoloActivityEntity? = null,
     onClose: () -> Unit,
     onAddTimedOrRep: (name: String, type: String, workSec: Int, breakSec: Int, sets: Int, reps: Int) -> Unit,
     onAddSolo: (
@@ -116,21 +120,45 @@ fun AddExerciseScreen(
     BackHandler(onBack = onClose)
     val c = VelonTokens.colors
     val context = LocalContext.current
+    val isEditingSolo = editingSolo != null
+    val initialTracks = remember(editingSolo?.id, editingSolo?.musicTracksJson) {
+        editingSolo?.let { decodeMusicTracks(it.musicTracksJson) }.orEmpty()
+    }
 
-    var selectedType by remember { mutableStateOf(initialMode) }
-    var name by remember { mutableStateOf(if (initialMode == "solo") "40-Min Brisk Walk" else "Jumping Jacks") }
+    var selectedType by remember(editingSolo?.id) {
+        mutableStateOf(if (editingSolo != null) "solo" else initialMode)
+    }
+    var name by remember(editingSolo?.id) {
+        mutableStateOf(
+            when {
+                editingSolo != null -> editingSolo.name
+                initialMode == "solo" -> "40-Min Brisk Walk"
+                else -> "Jumping Jacks"
+            }
+        )
+    }
     var workSec by remember { mutableStateOf("45") }
     var breakSec by remember { mutableStateOf("5") }
     var sets by remember { mutableStateOf("3") }
     var targetReps by remember { mutableStateOf("15") }
     var repBreakSec by remember { mutableStateOf("30") }
-    var soloDurationMin by remember { mutableStateOf("40") }
-    var soloSelectedDays by remember { mutableStateOf(setOf("Mon", "Wed", "Fri")) }
-    var soloReminderTime by remember { mutableStateOf("07:30") }
-    var selectedSoloRoutineId by remember {
+    var soloDurationMin by remember(editingSolo?.id) {
+        mutableStateOf(editingSolo?.durationMin?.toString() ?: "40")
+    }
+    var soloSelectedDays by remember(editingSolo?.id) {
+        val initialDays = editingSolo?.let { it.assignedDaysCsv.parseDaysList().toSet() }
         mutableStateOf(
-            if (initialSoloRoutineId != 0L && routines.any { it.id == initialSoloRoutineId }) {
-                initialSoloRoutineId
+            if (!initialDays.isNullOrEmpty()) initialDays else setOf("Mon", "Wed", "Fri")
+        )
+    }
+    var soloReminderTime by remember(editingSolo?.id) {
+        mutableStateOf(editingSolo?.reminderTime?.ifBlank { "07:30" } ?: "07:30")
+    }
+    var selectedSoloRoutineId by remember(editingSolo?.id) {
+        val startId = editingSolo?.routineId ?: initialSoloRoutineId
+        mutableStateOf(
+            if (startId != 0L && routines.any { it.id == startId }) {
+                startId
             } else {
                 0L
             }
@@ -143,9 +171,9 @@ fun AddExerciseScreen(
     ) { _ -> }
 
     // Solo music state
-    var wantsMusic by remember { mutableStateOf(false) }
-    var selectedTracks by remember { mutableStateOf<List<SoloMusicTrack>>(emptyList()) }
-    var loopMusic by remember { mutableStateOf(true) }
+    var wantsMusic by remember(editingSolo?.id) { mutableStateOf(initialTracks.isNotEmpty()) }
+    var selectedTracks by remember(editingSolo?.id) { mutableStateOf(initialTracks) }
+    var loopMusic by remember(editingSolo?.id) { mutableStateOf(editingSolo?.loopMusic ?: true) }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -201,7 +229,11 @@ fun AddExerciseScreen(
                     testTag = "add_exercise_close",
                 )
                 Text(
-                    text = if (selectedType == "solo") "Add Solo Activity" else "Add to $roundTitle",
+                    text = when {
+                        isEditingSolo -> "Edit Solo Activity"
+                        selectedType == "solo" -> "Add Solo Activity"
+                        else -> "Add to $roundTitle"
+                    },
                     style = MaterialTheme.typography.headlineMedium,
                     color = c.onSurface,
                 )
@@ -212,37 +244,39 @@ fun AddExerciseScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // 3-Way Segmented Selector
-                item {
-                    Surface(
-                        shape = CircleShape,
-                        color = c.surfaceContainer,
-                        border = BorderStroke(1.dp, c.outlineVariant),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                // 3-Way Segmented Selector (hidden when editing an existing solo activity)
+                if (!isEditingSolo) {
+                    item {
+                        Surface(
+                            shape = CircleShape,
+                            color = c.surfaceContainer,
+                            border = BorderStroke(1.dp, c.outlineVariant),
                         ) {
-                            listOf("timed" to "Timed", "reps" to "Rep-Based", "solo" to "Solo").forEach { (key, lbl) ->
-                                val active = selectedType == key
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .clip(CircleShape)
-                                        .background(if (active) c.primaryContainer else Color.Transparent)
-                                        .clickable { selectedType = key }
-                                        .padding(vertical = 10.dp)
-                                        .testTag("ex_type_tab_$key"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = lbl,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
-                                    )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                listOf("timed" to "Timed", "reps" to "Rep-Based", "solo" to "Solo").forEach { (key, lbl) ->
+                                    val active = selectedType == key
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clip(CircleShape)
+                                            .background(if (active) c.primaryContainer else Color.Transparent)
+                                            .clickable { selectedType = key }
+                                            .padding(vertical = 10.dp)
+                                            .testTag("ex_type_tab_$key"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (active) c.onPrimaryContainer else c.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -736,7 +770,8 @@ fun AddExerciseScreen(
                     }
                 }
 
-                // Quick Presets
+                // Quick Presets (hidden when editing an existing solo activity)
+                if (!isEditingSolo) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
@@ -796,6 +831,7 @@ fun AddExerciseScreen(
                         }
                     }
                 }
+                }
             }
 
             // Sticky Confirm Bar
@@ -847,7 +883,11 @@ fun AddExerciseScreen(
                         .testTag("confirm_add_exercise_btn"),
                 ) {
                     Text(
-                        text = if (selectedType == "solo") "Add Solo Activity" else "Add to Round",
+                        text = when {
+                            isEditingSolo -> "Save Changes"
+                            selectedType == "solo" -> "Add Solo Activity"
+                            else -> "Add to Round"
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(vertical = 4.dp),
                     )

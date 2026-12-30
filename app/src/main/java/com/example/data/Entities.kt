@@ -18,7 +18,13 @@ data class RoutineEntity(
     val sortOrder: Int = 0,
 )
 
-val WORKOUT_TAGS = listOf("Main", "Warm-up", "Activation", "Cooldown", "Relaxed", "Accessory")
+/** Returns true when this routine's configured startDateIso is strictly after [todayIso] (YYYY-MM-DD). */
+fun RoutineEntity.isFutureStart(todayIso: String): Boolean {
+    val start = startDateIso.trim()
+    return start.length == 10 && start > todayIso
+}
+
+val WORKOUT_TAGS = listOf("Warm Up", "Main", "Cool Down", "Endurance")
 
 @Entity(tableName = "workouts")
 data class WorkoutEntity(
