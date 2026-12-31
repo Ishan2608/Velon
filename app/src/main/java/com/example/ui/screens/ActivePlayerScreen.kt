@@ -4,6 +4,7 @@ import android.app.Activity
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.WindowManager
+import com.example.audio.SoundCuePlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -244,56 +246,33 @@ fun ActivePlayerScreen(
         }.toMap()
     }
 
-    val tickToneGenerator = remember {
-        try {
-            ToneGenerator(AudioManager.STREAM_MUSIC, 40)
-        } catch (_: Exception) {
-            null
-        }
+    val tickCuePlayer = remember {
+        SoundCuePlayer(streamType = AudioManager.STREAM_MUSIC, volume = 40)
     }
-    val alertToneGenerator = remember {
-        try {
-            ToneGenerator(AudioManager.STREAM_MUSIC, 80)
-        } catch (_: Exception) {
-            null
-        }
+    val alertCuePlayer = remember {
+        SoundCuePlayer(streamType = AudioManager.STREAM_MUSIC, volume = 80)
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(tickCuePlayer, alertCuePlayer) {
         onDispose {
-            try {
-                tickToneGenerator?.release()
-            } catch (_: Exception) {
-            }
-            try {
-                alertToneGenerator?.release()
-            } catch (_: Exception) {
-            }
+            tickCuePlayer.release()
+            alertCuePlayer.release()
         }
     }
 
     fun playTickCue() {
         if (!soundCuesEnabled) return
-        try {
-            tickToneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 45)
-        } catch (_: Exception) {
-        }
+        tickCuePlayer.play(ToneGenerator.TONE_PROP_BEEP, 45)
     }
 
     fun playCountdownCue() {
         if (!soundCuesEnabled) return
-        try {
-            alertToneGenerator?.startTone(ToneGenerator.TONE_PROP_ACK, 140)
-        } catch (_: Exception) {
-        }
+        alertCuePlayer.play(ToneGenerator.TONE_PROP_ACK, 140)
     }
 
     fun playToneCue(durationMs: Int = 220) {
         if (!soundCuesEnabled) return
-        try {
-            alertToneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP2, durationMs)
-        } catch (_: Exception) {
-        }
+        alertCuePlayer.play(ToneGenerator.TONE_PROP_BEEP2, durationMs)
     }
 
     fun finishPreparePhase() {
@@ -775,9 +754,9 @@ fun ActivePlayerScreen(
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         // Circular Timer mode icon button
                         Box(
@@ -1187,7 +1166,7 @@ fun ActivePlayerScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = VelonTokens.components.segmented.itemMinHeight)
                                         .then(
                                             if (active && !c.isDark) {
                                                 Modifier.velonElevation(

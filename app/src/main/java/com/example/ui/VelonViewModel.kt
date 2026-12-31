@@ -5,12 +5,16 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.example.audio.SoloAudioController
 import com.example.audio.SoloAudioState
+import com.example.audio.SoundCuePlayer
 import com.example.audio.persistAudioReadPermission
 import com.example.audio.resolveAudioDisplayName
+import com.example.data.BackupImportResult
 import com.example.data.ExerciseEntity
 import com.example.data.LastSessionSummary
 import com.example.data.MotivationQuoteEntity
@@ -37,7 +41,10 @@ import com.example.data.computeStreakDays
 import com.example.data.WorkoutFlowEntity
 import com.example.data.isMainWorkout
 import com.example.data.orderedWorkoutIds
+import com.example.domain.WorkoutPlanning
 import com.example.reminders.VelonReminderScheduler
+import com.example.util.VelonDateUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +55,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+private const val VM_TAG = "VelonViewModel"
+
+private fun todayWeekdayShort(): String = VelonDateUtils.todayWeekdayShort()
 
 data class ActiveFlowSession(
     val flowId: Long,
@@ -128,7 +139,7 @@ data class VelonUiState(
     val trackedValueEntries: List<TrackedValueEntryEntity> = emptyList(),
     val prefs: VelonPreferences = VelonPreferences(),
     val selectedRoutineId: Long? = null,
-    val selectedDay: String = "Mon",
+    val selectedDay: String = todayWeekdayShort(),
     val activeBuilderWorkoutId: Long? = null,
     val activePlayerWorkoutId: Long? = null,
     val activeFlow: ActiveFlowSession? = null,
@@ -185,7 +196,7 @@ private data class DataSnapshotC(
 
 private data class SelectionState(
     val selectedRoutineId: Long? = null,
-    val selectedDay: String = "Mon",
+    val selectedDay: String = todayWeekdayShort(),
     val activeBuilderWorkoutId: Long? = null,
     val activePlayerWorkoutId: Long? = null,
     val activeFlow: ActiveFlowSession? = null,
@@ -196,9 +207,14 @@ private data class SelectionState(
 )
 
 class VelonViewModel(application: Application) : AndroidViewModel(application) {
-    private val dao = VelonDatabase.getInstance(application).velonDao()
+    private val database = VelonDatabase.getInstance(application)
+    private val dao = database.velonDao()
     private val prefsManager = PreferencesManager(application)
-    private val repo = VelonRepository(dao, prefsManager)
+    private val repo = VelonRepository(
+        dao = dao,
+        prefs = prefsManager,
+        runInTransaction = { block -> database.withTransaction { block() } },
+    )
 
     private val selection = MutableStateFlow(SelectionState())
 
@@ -232,12 +248,18 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun rescheduleReminders() {
-        VelonReminderScheduler.scheduleNext(
-            context = getApplication(),
-            routines = repo.getAllRoutines(),
-            workouts = repo.getAllWorkouts(),
-            solos = repo.getAllSoloActivities(),
-        )
+        try {
+            VelonReminderScheduler.scheduleNext(
+                context = getApplication(),
+                routines = repo.getAllRoutines(),
+                workouts = repo.getAllWorkouts(),
+                solos = repo.getAllSoloActivities(),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(VM_TAG, "Failed rescheduling reminders", e)
+        }
     }
 
     private val snapshotA = combine(
@@ -275,7 +297,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         flowsAndExtras,
         selection,
     ) { a, b, c, sel ->
-        val effectiveStreak = if (b.logs.isNotEmpty()) computeStreakDays(b.logs) else b.prefs.streakDays
+        val effectiveStreak = computeStreakDays(b.logs)
         VelonUiState(
             routines = a.routines,
             workouts = a.workouts,
@@ -517,18 +539,13 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun playTimerCompletionCue() {
-        try {
-            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
-            tone.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 450)
-            viewModelScope.launch {
-                delay(650L)
-                try {
-                    tone.release()
-                } catch (_: Throwable) {
-                }
-            }
-        } catch (_: Throwable) {
-        }
+        SoundCuePlayer.playOneShot(
+            scope = viewModelScope,
+            toneType = ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,
+            durationMs = 450,
+            streamType = AudioManager.STREAM_NOTIFICATION,
+            volume = 75,
+        )
     }
 
     fun resetFocusTimer() {
@@ -1072,6 +1089,26 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                     loggedCount = (solo.loggedCount + delta).coerceAtLeast(0),
                 )
             )
+            val (dayStartMs, dayEndMs) = VelonDateUtils.todayBoundsMillis()
+            if (nowDone) {
+                if (!repo.hasTodaySoloSessionLog(solo.name, dayStartMs, dayEndMs)) {
+                    repo.recordSession(
+                        SessionLogEntity(
+                            routineId = solo.routineId,
+                            workoutTitle = solo.name,
+                            durationSec = solo.durationMin.coerceAtLeast(1) * 60,
+                            loopsCompleted = 1,
+                            repsLogged = 0,
+                            workoutId = 0L,
+                            isManualEntry = false,
+                            countedForGoal = false,
+                        ),
+                        countTowardGoal = false,
+                    )
+                }
+            } else {
+                repo.removeTodaySoloSessionLogs(solo.name, dayStartMs, dayEndMs)
+            }
         }
     }
 
@@ -1115,7 +1152,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (uniqueExercises.isEmpty()) return
 
-        val shortDate = VelonReminderScheduler.formatIsoShort(VelonReminderScheduler.todayIso())
+        val shortDate = VelonDateUtils.formatIsoShort(VelonDateUtils.todayIso())
         val existingProgress = repo.getAllProgress()
         uniqueExercises.forEach { ex ->
             val cleanName = ex.name.trim()
@@ -1152,7 +1189,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateNoteCounter(note: RoutineNoteEntity, delta: Int) {
         viewModelScope.launch {
-            val todayIso = VelonReminderScheduler.todayIso()
+            val todayIso = VelonDateUtils.todayIso()
             val existing = repo.getNoteDailyLog(note.id, todayIso)
             val current = existing?.counterValue ?: 0
             val next = (current + delta).coerceIn(0, note.dailyTarget.coerceAtLeast(1))
@@ -1172,7 +1209,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateNoteYesNo(note: RoutineNoteEntity, value: Boolean) {
         viewModelScope.launch {
-            val todayIso = VelonReminderScheduler.todayIso()
+            val todayIso = VelonDateUtils.todayIso()
             val existing = repo.getNoteDailyLog(note.id, todayIso)
             val desired = if (value) 1 else -1
             val nextState = if (existing?.yesNoState == desired) 0 else desired
@@ -1192,7 +1229,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateNoteDailyText(note: RoutineNoteEntity, text: String) {
         viewModelScope.launch {
-            val todayIso = VelonReminderScheduler.todayIso()
+            val todayIso = VelonDateUtils.todayIso()
             val existing = repo.getNoteDailyLog(note.id, todayIso)
             repo.upsertNoteDailyLog(
                 RoutineNoteDailyLogEntity(
@@ -1292,7 +1329,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logTrackedValueEntry(valueId: Long, numericValue: Double, dateIso: String, note: String) {
         if (!numericValue.isFinite()) return
-        val safeDate = dateIso.trim().ifBlank { VelonReminderScheduler.todayIso() }
+        val safeDate = dateIso.trim().ifBlank { VelonDateUtils.todayIso() }
         viewModelScope.launch {
             repo.insertTrackedValueEntry(
                 TrackedValueEntryEntity(
@@ -1501,18 +1538,43 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importBackupJson(json: String, filename: String, onResult: (Boolean, String) -> Unit) {
         viewModelScope.launch {
-            val ok = repo.importBackupJson(json)
-            if (ok) {
-                rescheduleReminders()
-                onResult(true, "Restored from $filename · Progress & routines synced")
-            } else {
-                onResult(false, "Invalid backup file format")
+            when (val result = repo.importBackupJson(json)) {
+                is BackupImportResult.Success -> {
+                    rescheduleReminders()
+                    onResult(
+                        true,
+                        "Restored from $filename · ${result.routinesCount} routines, ${result.workoutsCount} workouts",
+                    )
+                }
+                is BackupImportResult.Error -> {
+                    onResult(false, result.message)
+                }
+            }
+        }
+    }
+
+    private fun launchSafely(
+        actionLabel: String,
+        errorToast: String,
+        block: suspend () -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_TAG, "$actionLabel failed", e)
+                _toastMessage.value = errorToast
             }
         }
     }
 
     fun cleanSlate() {
-        viewModelScope.launch {
+        launchSafely(
+            actionLabel = "Clean slate",
+            errorToast = "Unable to clear data right now",
+        ) {
             repo.cleanSlate()
             selection.value = SelectionState()
             rescheduleReminders()
@@ -1520,71 +1582,24 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun resetAllData() {
-        viewModelScope.launch {
-            repo.resetToDefaultData()
-            selection.value = SelectionState()
-            rescheduleReminders()
-            _toastMessage.value = "All data reset to defaults"
+    fun resetProgress() {
+        launchSafely(
+            actionLabel = "Reset progress",
+            errorToast = "Unable to reset progress right now",
+        ) {
+            repo.resetProgress()
+            selection.value = selection.value.copy(lastSessionSummary = null)
+            _toastMessage.value = "Progress reset — routines and workouts kept"
         }
     }
 
     fun buildPlayerSteps(workout: WorkoutEntity): List<PlayerStep> {
         val state = uiState.value
-        val wRounds = state.rounds
-            .filter { it.workoutId == workout.id }
-            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
-        val steps = mutableListOf<PlayerStep>()
-        var idx = 0
-        val totalWorkoutLoops = workout.loopCount.coerceAtLeast(1)
-        for (wl in 1..totalWorkoutLoops) {
-            wRounds.forEachIndexed { rIdx, round ->
-                val exs = state.exercises
-                    .filter { it.roundId == round.id }
-                    .sortedWith(compareBy({ it.sortOrder }, { it.id }))
-                val totalRoundLoops = round.loopCount.coerceAtLeast(1)
-                for (rl in 1..totalRoundLoops) {
-                    exs.forEachIndexed { eIdx, ex ->
-                        val isLastExInRoundLoop = eIdx == exs.lastIndex
-                        val isVeryLastStep = wl == totalWorkoutLoops && rIdx == wRounds.lastIndex && rl == totalRoundLoops && isLastExInRoundLoop
-                        steps.add(
-                            PlayerStep(
-                                stepIndex = idx++,
-                                roundIndex = rIdx + 1,
-                                roundTitle = round.title,
-                                roundLoopCurrent = rl,
-                                roundLoopTotal = totalRoundLoops,
-                                workoutLoopCurrent = wl,
-                                workoutLoopTotal = totalWorkoutLoops,
-                                exercise = ex,
-                                exerciseIndexInRound = eIdx + 1,
-                                exercisesInRound = exs.size,
-                                roundBreakAfterSec = if (isLastExInRoundLoop && !isVeryLastStep) round.breakSec.coerceAtLeast(0) else 0,
-                            )
-                        )
-                    }
-                }
-            }
-        }
-        return steps
+        return WorkoutPlanning.buildPlayerSteps(workout, state.rounds, state.exercises)
     }
 
     fun estimateWorkoutMinutes(workout: WorkoutEntity): Pair<Int, Int> {
         val state = uiState.value
-        val wRounds = state.rounds.filter { it.workoutId == workout.id }
-        var totalSec = 0
-        var totalExercises = 0
-        wRounds.forEach { round ->
-            val exs = state.exercises.filter { it.roundId == round.id }
-            totalExercises += exs.size
-            val roundSec = exs.sumOf { ex ->
-                if (ex.type == "timed") ex.workSec + ex.breakSec
-                else (ex.sets * 30) + ((ex.sets - 1).coerceAtLeast(0) * ex.breakSec)
-            }
-            totalSec += (roundSec * round.loopCount) + round.breakSec
-        }
-        totalSec *= workout.loopCount
-        val mins = (totalSec / 60).coerceAtLeast(1)
-        return mins to totalExercises
+        return WorkoutPlanning.estimateWorkoutMinutes(workout, state.rounds, state.exercises)
     }
 }

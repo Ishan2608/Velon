@@ -1,15 +1,24 @@
 package com.example.audio
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import com.example.data.SoloMusicTrack
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+private const val AUDIO_TAG = "SoloAudioController"
+private val ALLOWED_AUDIO_SCHEMES = setOf(
+    ContentResolver.SCHEME_CONTENT,
+    ContentResolver.SCHEME_FILE,
+    ContentResolver.SCHEME_ANDROID_RESOURCE,
+)
 
 data class SoloAudioState(
     val tracks: List<SoloMusicTrack> = emptyList(),
@@ -23,6 +32,7 @@ data class SoloAudioState(
 }
 
 fun resolveAudioDisplayName(context: Context, uri: Uri): String {
+    val fallback = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "Audio track" } ?: "Audio track"
     return try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
@@ -33,9 +43,13 @@ fun resolveAudioDisplayName(context: Context, uri: Uri): String {
                 }
             }
         }
-        uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "Audio track" } ?: "Audio track"
-    } catch (_: Exception) {
-        uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "Audio track" } ?: "Audio track"
+        fallback
+    } catch (e: SecurityException) {
+        Log.w(AUDIO_TAG, "No read permission for audio display name", e)
+        fallback
+    } catch (e: RuntimeException) {
+        Log.w(AUDIO_TAG, "Failed resolving audio display name", e)
+        fallback
     }
 }
 
@@ -47,12 +61,17 @@ fun persistAudioReadPermission(context: Context, uri: Uri) {
         )
     } catch (_: SecurityException) {
         // Some document providers only grant temporary read permission; playback still works for current session.
-    } catch (_: Exception) {
+    } catch (e: RuntimeException) {
+        Log.w(AUDIO_TAG, "Unable to persist audio URI permission", e)
     }
 }
 
 class SoloAudioController(private val context: Context) {
+    private val appContext = context.applicationContext
     private var mediaPlayer: MediaPlayer? = null
+    private var isPrepared: Boolean = false
+    private var playbackGeneration: Int = 0
+    private var playWhenPrepared: Boolean = false
 
     private val _state = MutableStateFlow(SoloAudioState())
     val state: StateFlow<SoloAudioState> = _state.asStateFlow()
@@ -73,30 +92,44 @@ class SoloAudioController(private val context: Context) {
 
     fun setLooping(loop: Boolean) {
         _state.value = _state.value.copy(isLooping = loop)
+        if (!isPrepared) return
         try {
             mediaPlayer?.isLooping = loop && _state.value.tracks.size == 1
-        } catch (_: Exception) {
+        } catch (e: IllegalStateException) {
+            Log.w(AUDIO_TAG, "Failed updating looping state", e)
         }
     }
 
     fun pause() {
         val current = _state.value
         val mp = mediaPlayer ?: return
+        playWhenPrepared = false
+        if (!isPrepared) {
+            _state.value = current.copy(isPlaying = false)
+            return
+        }
         try {
             if (mp.isPlaying) {
                 mp.pause()
                 _state.value = current.copy(isPlaying = false)
             }
-        } catch (_: Exception) {
+        } catch (e: IllegalStateException) {
+            Log.w(AUDIO_TAG, "Failed pausing MediaPlayer", e)
+            stopAndRelease()
         }
     }
 
     fun resume() {
         val current = _state.value
         if (current.tracks.isEmpty()) return
+        val safeIndex = current.currentIndex.coerceIn(0, current.tracks.lastIndex)
         val mp = mediaPlayer
         if (mp == null) {
-            playAt(current.currentIndex.coerceIn(0, current.tracks.lastIndex))
+            playAt(safeIndex)
+            return
+        }
+        if (!isPrepared) {
+            playWhenPrepared = true
             return
         }
         try {
@@ -104,8 +137,9 @@ class SoloAudioController(private val context: Context) {
                 mp.start()
                 _state.value = current.copy(isPlaying = true, errorMessage = null)
             }
-        } catch (_: Exception) {
-            playAt(current.currentIndex.coerceIn(0, current.tracks.lastIndex))
+        } catch (e: IllegalStateException) {
+            Log.w(AUDIO_TAG, "Failed resuming MediaPlayer; restarting track", e)
+            playAt(safeIndex)
         }
     }
 
@@ -124,9 +158,12 @@ class SoloAudioController(private val context: Context) {
                 currentIndex = newActiveIdx,
                 isLooping = loop,
             )
-            try {
-                mediaPlayer?.isLooping = loop && tracks.size == 1
-            } catch (_: Exception) {
+            if (isPrepared) {
+                try {
+                    mediaPlayer?.isLooping = loop && tracks.size == 1
+                } catch (e: IllegalStateException) {
+                    Log.w(AUDIO_TAG, "Failed updating loop mode after track update", e)
+                }
             }
             if (autoPlayIfIdle && !current.isPlaying) {
                 resume()
@@ -139,21 +176,10 @@ class SoloAudioController(private val context: Context) {
     fun togglePlayPause() {
         val current = _state.value
         if (current.tracks.isEmpty()) return
-        val mp = mediaPlayer
-        if (mp == null) {
-            playAt(current.currentIndex)
-            return
-        }
-        try {
-            if (mp.isPlaying) {
-                mp.pause()
-                _state.value = current.copy(isPlaying = false)
-            } else {
-                mp.start()
-                _state.value = current.copy(isPlaying = true, errorMessage = null)
-            }
-        } catch (_: Exception) {
-            playAt(current.currentIndex)
+        if (current.isPlaying || playWhenPrepared) {
+            pause()
+        } else {
+            resume()
         }
     }
 
@@ -176,18 +202,72 @@ class SoloAudioController(private val context: Context) {
         val track = current.tracks.getOrNull(index) ?: return
         stopAndRelease()
 
+        val uri = try {
+            Uri.parse(track.uri)
+        } catch (e: RuntimeException) {
+            Log.w(AUDIO_TAG, "Invalid track URI: ${track.uri}", e)
+            _state.value = current.copy(
+                currentIndex = index,
+                isPlaying = false,
+                errorMessage = "Invalid audio link for \"${track.name}\".",
+            )
+            return
+        }
+
+        if (uri.scheme !in ALLOWED_AUDIO_SCHEMES) {
+            _state.value = current.copy(
+                currentIndex = index,
+                isPlaying = false,
+                errorMessage = "Unsupported audio source for \"${track.name}\". Pick a local audio file.",
+            )
+            return
+        }
+
+        val generation = ++playbackGeneration
+        playWhenPrepared = true
+        var candidate: MediaPlayer? = null
+
         try {
-            val uri = Uri.parse(track.uri)
-            val player = MediaPlayer().apply {
+            candidate = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setDataSource(context, uri)
+                setDataSource(appContext, uri)
                 isLooping = current.isLooping && current.tracks.size == 1
+                setOnPreparedListener { mp ->
+                    if (generation != playbackGeneration) {
+                        runCatching { mp.release() }
+                        return@setOnPreparedListener
+                    }
+                    isPrepared = true
+                    if (playWhenPrepared) {
+                        try {
+                            mp.start()
+                            _state.value = _state.value.copy(
+                                currentIndex = index,
+                                isPlaying = true,
+                                errorMessage = null,
+                            )
+                        } catch (e: IllegalStateException) {
+                            Log.w(AUDIO_TAG, "Failed starting prepared MediaPlayer", e)
+                            stopAndRelease()
+                            _state.value = _state.value.copy(
+                                errorMessage = "Could not start \"${track.name}\".",
+                            )
+                        }
+                    } else {
+                        _state.value = _state.value.copy(
+                            currentIndex = index,
+                            isPlaying = false,
+                            errorMessage = null,
+                        )
+                    }
+                }
                 setOnCompletionListener {
+                    if (generation != playbackGeneration) return@setOnCompletionListener
                     val latest = _state.value
                     if (latest.tracks.size <= 1) {
                         if (!latest.isLooping) {
@@ -204,23 +284,33 @@ class SoloAudioController(private val context: Context) {
                         }
                     }
                 }
-                setOnErrorListener { _, _, _ ->
+                setOnErrorListener { _, what, extra ->
+                    if (generation != playbackGeneration) return@setOnErrorListener true
+                    Log.w(AUDIO_TAG, "MediaPlayer error (what=$what, extra=$extra) for ${track.name}")
+                    stopAndRelease()
                     _state.value = _state.value.copy(
+                        currentIndex = index,
                         isPlaying = false,
                         errorMessage = "Could not play \"${track.name}\". Verify the file is still on your device.",
                     )
                     true
                 }
-                prepare()
-                start()
+                prepareAsync()
             }
-            mediaPlayer = player
+            mediaPlayer = candidate
             _state.value = current.copy(
                 currentIndex = index,
-                isPlaying = true,
+                isPlaying = false,
                 errorMessage = null,
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(AUDIO_TAG, "Failed opening track \"${track.name}\"", e)
+            candidate?.let { mp ->
+                runCatching { mp.release() }
+            }
+            mediaPlayer = null
+            isPrepared = false
+            playWhenPrepared = false
             _state.value = current.copy(
                 currentIndex = index,
                 isPlaying = false,
@@ -230,15 +320,25 @@ class SoloAudioController(private val context: Context) {
     }
 
     fun stopAndRelease() {
-        try {
-            mediaPlayer?.stop()
-        } catch (_: Exception) {
-        }
-        try {
-            mediaPlayer?.release()
-        } catch (_: Exception) {
-        }
+        playbackGeneration++
+        isPrepared = false
+        playWhenPrepared = false
+        val mp = mediaPlayer
         mediaPlayer = null
+        if (mp != null) {
+            try {
+                if (mp.isPlaying) {
+                    mp.stop()
+                }
+            } catch (e: IllegalStateException) {
+                Log.w(AUDIO_TAG, "MediaPlayer stop skipped", e)
+            }
+            try {
+                mp.release()
+            } catch (e: RuntimeException) {
+                Log.w(AUDIO_TAG, "MediaPlayer release failed", e)
+            }
+        }
         _state.value = _state.value.copy(isPlaying = false)
     }
 }

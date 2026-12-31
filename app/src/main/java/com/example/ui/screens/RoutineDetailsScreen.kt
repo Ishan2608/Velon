@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,7 +69,6 @@ import com.example.ui.components.velonHeroSurface
 import com.example.ui.components.formatTime12Hour
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 private val DETAIL_WEEK_DAYS = com.example.data.WEEKDAY_ORDER
@@ -135,9 +133,13 @@ fun RoutineDetailsScreen(
         .sortedWith(compareBy({ it.sortOrder }, { it.id }))
     val routineSolos = state.soloActivities.filter { it.routineId == currentRoutine.id }
     val routineNotes = state.notes.filter { it.routineId == currentRoutine.id }
-    val todayIso = remember { VelonReminderScheduler.todayIso() }
+    val todayIso = remember { com.example.util.VelonDateUtils.todayIso() }
+    val isFutureStart = currentRoutine.isFutureStart(todayIso)
+    val futureStartDisplay = remember(currentRoutine.startDateIso) {
+        com.example.util.VelonDateUtils.formatIsoDisplay(currentRoutine.startDateIso)
+    }
     val todayDateLabel = remember {
-        java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault()).format(java.util.Date())
+        com.example.util.VelonDateUtils.formatTodayShortHeader()
     }
     val todayNoteLogsById = remember(state.noteDailyLogs, todayIso) {
         state.noteDailyLogs.filter { it.dateIso == todayIso }.associateBy { it.noteId }
@@ -321,6 +323,32 @@ fun RoutineDetailsScreen(
                                     ),
                                     color = if (selected) c.onPrimary else c.onSurfaceVariant,
                                     maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    if (isFutureStart) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("routine_details_future_banner"),
+                            shape = VelonTokens.radii.innerShape,
+                            color = c.surfaceContainerHigh,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "Starts $futureStartDisplay",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.primary,
+                                )
+                                Text(
+                                    text = "Schedule preview · Daily tracking and reminders begin on your start date.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.onSurfaceVariant,
                                 )
                             }
                         }
@@ -776,17 +804,60 @@ fun RoutineDetailsScreen(
             // Daily Notes & Constraints
             item {
                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    DailyConstraintsCard(
-                        title = "Daily Notes & Constraints",
-                        dateLabel = todayDateLabel,
-                        notes = routineNotes,
-                        todayLogsByNoteId = todayNoteLogsById,
-                        onNoteCounterDelta = onNoteCounterDelta,
-                        onNoteYesNo = onNoteYesNo,
-                        onNoteTextSave = onNoteTextSave,
-                        onEditConstraints = onEditRoutine,
-                        showEmptyState = true,
-                    )
+                    if (isFutureStart) {
+                        VelonCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Daily Notes & Constraints",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = c.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = "Edit",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = c.primary,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable(onClick = onEditRoutine)
+                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            .testTag("edit_notes_link"),
+                                    )
+                                }
+                                Text(
+                                    text = if (routineNotes.isEmpty()) {
+                                        "Daily check-ins begin on $futureStartDisplay. Tap Edit to set them up ahead of time."
+                                    } else {
+                                        "${routineNotes.size} daily check-in${if (routineNotes.size != 1) "s" else ""} ready · Tracking starts $futureStartDisplay."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        DailyConstraintsCard(
+                            title = "Daily Notes & Constraints",
+                            dateLabel = todayDateLabel,
+                            notes = routineNotes,
+                            todayLogsByNoteId = todayNoteLogsById,
+                            onNoteCounterDelta = onNoteCounterDelta,
+                            onNoteYesNo = onNoteYesNo,
+                            onNoteTextSave = onNoteTextSave,
+                            onEditConstraints = onEditRoutine,
+                            showEmptyState = true,
+                        )
+                    }
                 }
             }
         }

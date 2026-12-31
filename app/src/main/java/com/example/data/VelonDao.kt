@@ -110,6 +110,9 @@ interface VelonDao {
     @Query("DELETE FROM solo_activities WHERE id = :id")
     suspend fun deleteSoloActivity(id: Long)
 
+    @Query("UPDATE solo_activities SET isCompletedToday = 0, loggedCount = 0")
+    suspend fun resetSoloProgress()
+
     @Query("DELETE FROM solo_activities")
     suspend fun clearSoloActivities()
 
@@ -128,6 +131,9 @@ interface VelonDao {
 
     @Query("DELETE FROM routine_notes WHERE id = :id")
     suspend fun deleteNote(id: Long)
+
+    @Query("UPDATE routine_notes SET currentCount = 0, yesNoValue = 0, adherenceLogged = 0")
+    suspend fun resetNoteProgress()
 
     @Query("DELETE FROM routine_notes")
     suspend fun clearNotes()
@@ -195,6 +201,9 @@ interface VelonDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSessionLog(log: SessionLogEntity): Long
+
+    @Query("DELETE FROM session_logs WHERE id = :id")
+    suspend fun deleteSessionLog(id: Long)
 
     @Query("DELETE FROM session_logs")
     suspend fun clearSessionLogs()

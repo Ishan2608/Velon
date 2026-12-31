@@ -190,28 +190,21 @@ data class RoutineNoteDailyLogEntity(
     val noteText: String = "",
 )
 
-fun recentDaysIso(count: Int = 7): List<String> {
-    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-    val cal = java.util.Calendar.getInstance()
-    return (count - 1 downTo 0).map { offset ->
-        val day = (cal.clone() as java.util.Calendar).apply {
-            add(java.util.Calendar.DAY_OF_YEAR, -offset)
-        }
-        sdf.format(day.time)
-    }
-}
+fun recentDaysIso(count: Int = 7): List<String> =
+    com.example.util.VelonDateUtils.recentDaysIso(count)
 
 fun computeStreakDays(logs: List<SessionLogEntity>): Int {
     if (logs.isEmpty()) return 0
-    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-    val activeDates = logs.mapTo(HashSet()) { sdf.format(java.util.Date(it.completedAtMillis)) }
+    val activeDates = logs.mapTo(HashSet()) {
+        com.example.util.VelonDateUtils.formatIsoFromMillis(it.completedAtMillis)
+    }
     val cal = java.util.Calendar.getInstance()
-    if (sdf.format(cal.time) !in activeDates) {
+    if (com.example.util.VelonDateUtils.formatCalendarIso(cal) !in activeDates) {
         cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-        if (sdf.format(cal.time) !in activeDates) return 0
+        if (com.example.util.VelonDateUtils.formatCalendarIso(cal) !in activeDates) return 0
     }
     var streak = 0
-    while (sdf.format(cal.time) in activeDates) {
+    while (com.example.util.VelonDateUtils.formatCalendarIso(cal) in activeDates) {
         streak++
         cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
     }

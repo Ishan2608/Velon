@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -99,11 +98,7 @@ private fun cutoffDateIsoForTimeframe(timeframe: String): String? {
         "3M" -> 89
         else -> return null
     }
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val cal = Calendar.getInstance().apply {
-        add(Calendar.DAY_OF_YEAR, -daysBack)
-    }
-    return sdf.format(cal.time)
+    return com.example.util.VelonDateUtils.isoDaysAgo(daysBack)
 }
 
 @Composable

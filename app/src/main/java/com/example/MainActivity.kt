@@ -586,7 +586,7 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
                             onSetKeepAwake = vm::setKeepAwake,
                             exportBackupJson = vm::exportBackupJson,
                             onImportBackupJson = vm::importBackupJson,
-                            onResetAllData = vm::resetAllData,
+                            onResetProgress = vm::resetProgress,
                             onCleanSlate = vm::cleanSlate,
                         )
                     }

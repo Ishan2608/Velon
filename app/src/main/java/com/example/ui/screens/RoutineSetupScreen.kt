@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,9 +46,10 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.StickyNote2
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +57,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -78,6 +79,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -1102,60 +1104,62 @@ fun RoutineSetupScreen(
                 // Solo Activity Cards
                 itemsIndexed(routineSolos, key = { _, solo -> "s_${solo.id}" }) { _, solo ->
                     val tracks = remember(solo.musicTracksJson) { decodeMusicTracks(solo.musicTracksJson) }
+                    val timeText = if (is24h) solo.reminderTime else formatTime12Hour(solo.reminderTime)
+                    val scheduledDays = remember(solo.assignedDaysCsv) {
+                        val daySet = solo.assignedDaysCsv.parseDaysList().map { it.lowercase() }.toSet()
+                        WEEKDAY_PAIRS.map { it.first }.filter { it.lowercase() in daySet }
+                    }
                     VelonCard {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = "Solo activity",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = solo.name,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = c.onSurface,
-                                )
-                                Text(
-                                    text = "${solo.durationMin} min · ${solo.assignedDaysCsv.replace(",", " · ")} · ${if (is24h) solo.reminderTime else formatTime12Hour(solo.reminderTime)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.onSurfaceVariant,
-                                )
-                                if (tracks.isNotEmpty()) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(c.tertiaryContainer),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.MusicNote,
+                                            imageVector = Icons.Filled.DirectionsWalk,
                                             contentDescription = null,
-                                            tint = c.primary,
-                                            modifier = Modifier.size(13.dp),
+                                            tint = c.tertiary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                    ) {
+                                        Text(
+                                            text = "Solo activity",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = c.onSurfaceVariant,
                                         )
                                         Text(
-                                            text = "${tracks.size} song${if (tracks.size > 1) "s" else ""}${if (solo.loopMusic) " · Loop" else ""}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = c.primary,
+                                            text = solo.name,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = c.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.DirectionsWalk,
-                                    contentDescription = null,
-                                    tint = c.tertiary,
-                                    modifier = Modifier.size(22.dp),
-                                )
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -1170,6 +1174,114 @@ fun RoutineSetupScreen(
                                         contentDescription = "Remove ${solo.name} from routine",
                                         tint = c.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+
+                            // Time & Duration Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = c.background,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Schedule,
+                                            contentDescription = "Scheduled time",
+                                            tint = c.primary,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Text(
+                                            text = timeText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = c.onSurface,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = c.background,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.HourglassEmpty,
+                                            contentDescription = "Duration",
+                                            tint = c.tertiary,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Text(
+                                            text = "${solo.durationMin} min",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = c.onSurface,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Scheduled Weekdays Row
+                            if (scheduledDays.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    scheduledDays.forEach { day ->
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = CircleShape,
+                                            color = c.surfaceContainerHigh,
+                                        ) {
+                                            Text(
+                                                text = day,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = c.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 2.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "No days scheduled",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.onSurfaceVariant,
+                                )
+                            }
+
+                            if (tracks.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.MusicNote,
+                                        contentDescription = "Music tracks attached",
+                                        tint = c.primary,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "${tracks.size} song${if (tracks.size > 1) "s" else ""}${if (solo.loopMusic) " · Loop" else ""}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = c.primary,
                                     )
                                 }
                             }
@@ -1422,7 +1534,7 @@ fun RoutineSetupScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .minimumInteractiveComponentSize()
+                                                    .heightIn(min = VelonTokens.components.segmented.itemMinHeight)
                                                     .clip(CircleShape)
                                                     .background(if (active) c.primaryContainer else Color.Transparent)
                                                     .clickable { noteType = key }
@@ -1616,7 +1728,7 @@ fun RoutineSetupScreen(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = VelonTokens.components.segmented.itemMinHeight)
                                     .clip(CircleShape)
                                     .background(if (active) c.surfaceContainer else Color.Transparent)
                                     .clickable { editNoteType = key }

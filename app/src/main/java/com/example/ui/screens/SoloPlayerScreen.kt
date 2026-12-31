@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -74,7 +73,6 @@ import com.example.ui.components.VelonCircleIconButton
 import com.example.ui.components.formatTimeMmSs
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonTopInset
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 import kotlinx.coroutines.delay
 

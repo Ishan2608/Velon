@@ -1,11 +1,12 @@
 package com.example.data
 
-import com.example.reminders.VelonReminderScheduler
+import com.example.util.VelonDateUtils
 import kotlinx.coroutines.flow.Flow
 
 class VelonRepository(
     private val dao: VelonDao,
     private val prefs: PreferencesManager,
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() },
 ) {
     val routines: Flow<List<RoutineEntity>> = dao.observeRoutines()
     val workouts: Flow<List<WorkoutEntity>> = dao.observeWorkouts()
@@ -38,6 +39,7 @@ class VelonRepository(
             prefs.setProgressSeedCleanupDone(true)
             prefs.setDefaultQuotesSeeded(true)
             prefs.setCleanSlateDefaultDone(true)
+            prefs.setDefaultWorkoutsSeeded(true)
         } else {
             if (!prefs.isProgressSeedCleanupDone()) {
                 cleanupLegacySeededProgressEntries()
@@ -52,16 +54,23 @@ class VelonRepository(
                 ensureDefaultQuotesPresent()
                 prefs.setDefaultQuotesSeeded(true)
             }
+            if (!prefs.isDefaultWorkoutsSeeded()) {
+                seedDefaultWorkoutsAndSolo(skipIfExisting = true)
+                prefs.setDefaultWorkoutsSeeded(true)
+            }
         }
     }
 
-    private suspend fun seedBuiltInQuotes() {
+    private suspend fun seedBuiltInQuotes(setPrefs: Boolean = true): Long {
         var firstId = 0L
         BUILT_IN_QUOTES.forEachIndexed { idx, text ->
             val id = dao.insertQuote(MotivationQuoteEntity(text = text, sortOrder = idx))
             if (idx == 0) firstId = id
         }
-        prefs.setQuoteState("shuffle", firstId)
+        if (setPrefs) {
+            prefs.setQuoteState("shuffle", firstId)
+        }
+        return firstId
     }
 
     private suspend fun ensureDefaultQuotesPresent() {
@@ -112,40 +121,41 @@ class VelonRepository(
     }
 
     suspend fun cleanSlate() {
-        dao.clearExercises()
-        dao.clearRounds()
-        dao.clearWorkouts()
-        dao.clearSoloActivities()
-        dao.clearNotes()
-        dao.clearNoteDailyLogs()
-        dao.clearFlows()
-        dao.clearRoutines()
-        dao.clearQuotes()
-        dao.clearProgress()
-        dao.clearSessionLogs()
-        dao.clearTrackedValueEntries()
-        dao.clearTrackedValues()
+        var firstQuoteId = 0L
+        runInTransaction {
+            dao.clearExercises()
+            dao.clearRounds()
+            dao.clearWorkouts()
+            dao.clearSoloActivities()
+            dao.clearNotes()
+            dao.clearNoteDailyLogs()
+            dao.clearFlows()
+            dao.clearRoutines()
+            dao.clearQuotes()
+            dao.clearProgress()
+            dao.clearSessionLogs()
+            dao.clearTrackedValueEntries()
+            dao.clearTrackedValues()
+            firstQuoteId = seedBuiltInQuotes(setPrefs = false)
+        }
         prefs.clearAllStats()
-        seedBuiltInQuotes()
+        if (firstQuoteId != 0L) {
+            prefs.setQuoteState("shuffle", firstQuoteId)
+        }
         prefs.setDefaultQuotesSeeded(true)
+        prefs.setDefaultWorkoutsSeeded(true)
     }
 
-    suspend fun resetToDefaultData() {
-        dao.clearExercises()
-        dao.clearRounds()
-        dao.clearWorkouts()
-        dao.clearSoloActivities()
-        dao.clearNotes()
-        dao.clearNoteDailyLogs()
-        dao.clearFlows()
-        dao.clearRoutines()
-        dao.clearQuotes()
-        dao.clearProgress()
-        dao.clearSessionLogs()
-        dao.clearTrackedValueEntries()
-        dao.clearTrackedValues()
-        prefs.resetDefaults()
-        seedDefaultData()
+    suspend fun resetProgress() {
+        runInTransaction {
+            dao.clearSessionLogs()
+            dao.clearProgress()
+            dao.clearNoteDailyLogs()
+            dao.clearTrackedValueEntries()
+            dao.resetSoloProgress()
+            dao.resetNoteProgress()
+        }
+        prefs.resetProgressStats()
     }
 
     private suspend fun removeLegacySeededSampleData() {
@@ -201,17 +211,265 @@ class VelonRepository(
     }
 
     private suspend fun seedDefaultData() {
-        // Clean slate by default: no sample routines, workouts, solo activities, logs, or progress.
         seedBuiltInQuotes()
+        seedDefaultWorkoutsAndSolo(skipIfExisting = false)
+    }
+
+    private data class DefaultExerciseSpec(
+        val name: String,
+        val type: String = "timed",
+        val workSec: Int = 30,
+        val breakSec: Int = 0,
+        val sets: Int = 1,
+        val targetReps: Int = 1,
+    )
+
+    private data class DefaultRoundSpec(
+        val title: String,
+        val breakSec: Int,
+        val exercises: List<DefaultExerciseSpec>,
+    )
+
+    private data class DefaultWorkoutSpec(
+        val title: String,
+        val description: String,
+        val tag: String,
+        val loopCount: Int = 1,
+        val rounds: List<DefaultRoundSpec>,
+    )
+
+    private suspend fun seedDefaultWorkoutsAndSolo(skipIfExisting: Boolean) {
+        val defaultWorkouts = listOf(
+            DefaultWorkoutSpec(
+                title = "Full Body Activation",
+                description = "Full-body warm-up mobility and quick cardio activation",
+                tag = "Warm Up",
+                loopCount = 1,
+                rounds = listOf(
+                    DefaultRoundSpec(
+                        title = "Upper Body",
+                        breakSec = 10,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Neck Rolls", workSec = 30, breakSec = 5),
+                            DefaultExerciseSpec("Arm Circles", workSec = 30, breakSec = 5),
+                            DefaultExerciseSpec("Torso Twists", workSec = 30, breakSec = 5),
+                            DefaultExerciseSpec("Side Logs", workSec = 30, breakSec = 5),
+                            DefaultExerciseSpec("Knee Hugs", workSec = 30, breakSec = 5),
+                            DefaultExerciseSpec("Cobra 2 Child Pose", workSec = 30, breakSec = 0),
+                        ),
+                    ),
+                    DefaultRoundSpec(
+                        title = "Lower Body",
+                        breakSec = 15,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Crescent Lunges", workSec = 45, breakSec = 10),
+                            DefaultExerciseSpec("Deep Squat", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Hamstring Stretch", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Toe Raises", workSec = 30, breakSec = 5),
+                            DefaultExerciseSpec("Cossacks", workSec = 30, breakSec = 0),
+                        ),
+                    ),
+                    DefaultRoundSpec(
+                        title = "Quick Rush",
+                        breakSec = 0,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Jumping Jacks", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Jump Ropes", workSec = 30, breakSec = 0),
+                        ),
+                    ),
+                ),
+            ),
+            DefaultWorkoutSpec(
+                title = "Full Body Strength",
+                description = "Strength training with dumbbells targeting full body",
+                tag = "Main",
+                loopCount = 2,
+                rounds = listOf(
+                    DefaultRoundSpec(
+                        title = "Round 1",
+                        breakSec = 60,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Push-Ups", type = "reps", sets = 2, targetReps = 10, breakSec = 30),
+                            DefaultExerciseSpec("Bicep Curls", type = "reps", sets = 3, targetReps = 15, breakSec = 30),
+                            DefaultExerciseSpec("Squats", type = "reps", sets = 3, targetReps = 15, breakSec = 30),
+                        ),
+                    ),
+                    DefaultRoundSpec(
+                        title = "Round 2",
+                        breakSec = 60,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Shoulder Press", type = "reps", sets = 3, targetReps = 12, breakSec = 30),
+                            DefaultExerciseSpec("Renegade Rows", type = "reps", sets = 3, targetReps = 15, breakSec = 30),
+                            DefaultExerciseSpec("Lunges", type = "reps", sets = 2, targetReps = 10, breakSec = 30),
+                        ),
+                    ),
+                    DefaultRoundSpec(
+                        title = "Round 3",
+                        breakSec = 60,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Crunches", type = "timed", workSec = 30, breakSec = 20),
+                            DefaultExerciseSpec("Knee Tuck Ins", type = "timed", workSec = 30, breakSec = 20),
+                            DefaultExerciseSpec("Heel Touches", type = "timed", workSec = 30, breakSec = 10),
+                        ),
+                    ),
+                ),
+            ),
+            DefaultWorkoutSpec(
+                title = "Isometric Holds",
+                description = "Three rounds of 60-second static strength holds",
+                tag = "Main",
+                loopCount = 1,
+                rounds = listOf(
+                    DefaultRoundSpec(
+                        title = "Round 1",
+                        breakSec = 60,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Lower Plank", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Naukasana", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Glute bridge", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Push-Up Hold", workSec = 60, breakSec = 0),
+                        ),
+                    ),
+                    DefaultRoundSpec(
+                        title = "Round 2",
+                        breakSec = 60,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Horse Stance", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Bear Stance", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Wall Sit", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Iron Bridge", workSec = 60, breakSec = 0),
+                        ),
+                    ),
+                    DefaultRoundSpec(
+                        title = "Round 3",
+                        breakSec = 60,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Side Plank [L]", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Side Plank [R]", workSec = 60, breakSec = 30),
+                            DefaultExerciseSpec("Higher Plank", workSec = 60, breakSec = 0),
+                        ),
+                    ),
+                ),
+            ),
+            DefaultWorkoutSpec(
+                title = "Cool Down",
+                description = "Gentle post-session recovery stretches",
+                tag = "Cool Down",
+                loopCount = 1,
+                rounds = listOf(
+                    DefaultRoundSpec(
+                        title = "Main",
+                        breakSec = 0,
+                        exercises = listOf(
+                            DefaultExerciseSpec("Cat Cow", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Child Pose", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Cat Stretch", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Butterfly", workSec = 30, breakSec = 10),
+                            DefaultExerciseSpec("Quad Stretch", workSec = 30, breakSec = 0),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val existingWorkouts = if (skipIfExisting) dao.getAllWorkouts() else emptyList()
+        val existingByTitle = existingWorkouts.associateBy { it.title.trim().lowercase() }
+
+        defaultWorkouts.forEachIndexed { desiredOrder, wSpec ->
+            val key = wSpec.title.trim().lowercase()
+            val existing = existingByTitle[key]
+            if (skipIfExisting && existing != null) {
+                if (existing.sortOrder != desiredOrder) {
+                    dao.updateWorkout(existing.copy(sortOrder = desiredOrder))
+                }
+                return@forEachIndexed
+            }
+            val workoutId = dao.insertWorkout(
+                WorkoutEntity(
+                    routineId = 0L,
+                    title = wSpec.title,
+                    description = wSpec.description,
+                    loopCount = wSpec.loopCount,
+                    assignedDaysCsv = "Mon,Wed,Fri",
+                    reminderTime = "07:30",
+                    notes = "",
+                    sortOrder = desiredOrder,
+                    routineSortOrder = 0,
+                    tag = wSpec.tag,
+                ),
+            )
+            wSpec.rounds.forEachIndexed { rIdx, rSpec ->
+                val roundId = dao.insertRound(
+                    RoundEntity(
+                        workoutId = workoutId,
+                        title = rSpec.title,
+                        loopCount = 1,
+                        breakSec = rSpec.breakSec,
+                        sortOrder = rIdx,
+                    ),
+                )
+                rSpec.exercises.forEachIndexed { eIdx, eSpec ->
+                    dao.insertExercise(
+                        ExerciseEntity(
+                            roundId = roundId,
+                            name = eSpec.name,
+                            type = eSpec.type,
+                            workSec = eSpec.workSec,
+                            breakSec = eSpec.breakSec,
+                            sets = eSpec.sets,
+                            targetReps = eSpec.targetReps,
+                            sortOrder = eIdx,
+                        ),
+                    )
+                }
+            }
+        }
+
+        // Keep any non-default workouts after the 4 default ones on upgrade.
+        if (skipIfExisting) {
+            val defaultKeys = defaultWorkouts.map { it.title.trim().lowercase() }.toSet()
+            var customOrder = defaultWorkouts.size
+            existingWorkouts
+                .filter { it.title.trim().lowercase() !in defaultKeys }
+                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+                .forEach { w ->
+                    if (w.sortOrder != customOrder) {
+                        dao.updateWorkout(w.copy(sortOrder = customOrder))
+                    }
+                    customOrder++
+                }
+        }
+
+        val existingSolos = if (skipIfExisting) dao.getAllSoloActivities() else emptyList()
+        val hasLissCardio = existingSolos.any { it.name.trim().equals("LISS Cardio", ignoreCase = true) }
+        if (!hasLissCardio) {
+            val nextSoloOrder = (existingSolos.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            dao.insertSoloActivity(
+                SoloActivityEntity(
+                    routineId = 0L,
+                    name = "LISS Cardio",
+                    durationMin = 40,
+                    subtitle = "Low-intensity steady state",
+                    assignedDaysCsv = "Tue,Thu,Sat",
+                    isCompletedToday = false,
+                    loggedCount = 0,
+                    weeklyGoal = 3,
+                    sortOrder = nextSoloOrder,
+                    musicTracksJson = "[]",
+                    loopMusic = true,
+                    reminderTime = "07:30",
+                ),
+            )
+        }
     }
 
     // Mutations
     suspend fun createRoutine(name: String): Long {
-        val todayIso = VelonReminderScheduler.todayIso()
+        val todayIso = VelonDateUtils.todayIso()
         return dao.insertRoutine(
             RoutineEntity(
                 name = name.trim().ifEmpty { "New Routine" },
-                startedLabel = VelonReminderScheduler.formatIsoShort(todayIso),
+                startedLabel = VelonDateUtils.formatIsoShort(todayIso),
                 startDateIso = todayIso,
                 weeksActive = 1,
             )
@@ -237,7 +495,7 @@ class VelonRepository(
     }
 
     suspend fun completeRoutine(routine: RoutineEntity, sessionsText: String) {
-        val completedShort = VelonReminderScheduler.formatIsoShort(VelonReminderScheduler.todayIso())
+        val completedShort = VelonDateUtils.formatIsoShort(VelonDateUtils.todayIso())
         dao.updateRoutine(
             routine.copy(
                 isCompleted = true,
@@ -384,6 +642,34 @@ class VelonRepository(
         )
     }
 
+    suspend fun hasTodaySoloSessionLog(soloName: String, dayStartMs: Long, dayEndMs: Long): Boolean =
+        dao.getAllSessionLogs().any { log ->
+            !log.isManualEntry &&
+                log.workoutId == 0L &&
+                log.workoutTitle.equals(soloName, ignoreCase = true) &&
+                log.completedAtMillis in dayStartMs until dayEndMs
+        }
+
+    suspend fun removeTodaySoloSessionLogs(soloName: String, dayStartMs: Long, dayEndMs: Long) {
+        val allLogs = dao.getAllSessionLogs()
+        val matching = allLogs.filter { log ->
+            !log.isManualEntry &&
+                log.workoutId == 0L &&
+                log.workoutTitle.equals(soloName, ignoreCase = true) &&
+                log.completedAtMillis in dayStartMs until dayEndMs
+        }
+        if (matching.isEmpty()) return
+        var removedMins = 0
+        matching.forEach { log ->
+            dao.deleteSessionLog(log.id)
+            if (log.durationSec > 0) {
+                removedMins += (log.durationSec / 60).coerceAtLeast(1)
+            }
+        }
+        val streak = computeStreakDays(dao.getAllSessionLogs())
+        prefs.syncSessionStatsOnRemove(removedMinutes = removedMins, streakDays = streak)
+    }
+
     suspend fun adjustWeeklySessionsDone(delta: Int) = prefs.adjustWeeklySessionsDone(delta)
 
     suspend fun setDarkMode(isDark: Boolean) = prefs.setDarkMode(isDark)
@@ -409,5 +695,6 @@ class VelonRepository(
     suspend fun deleteTrackedValueEntry(id: Long) = dao.deleteTrackedValueEntry(id)
 
     suspend fun exportBackupJson(): String = VelonBackupHelper.exportJson(dao)
-    suspend fun importBackupJson(json: String): Boolean = VelonBackupHelper.importJson(dao, json)
+    suspend fun importBackupJson(json: String): BackupImportResult =
+        VelonBackupHelper.importJson(dao, json, runInTransaction)
 }

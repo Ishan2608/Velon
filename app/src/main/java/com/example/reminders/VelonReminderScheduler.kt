@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -19,60 +20,33 @@ import com.example.data.SoloActivityEntity
 import com.example.data.VelonDatabase
 import com.example.data.WorkoutEntity
 import com.example.data.parseDaysList
+import com.example.util.VelonDateUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 
 object VelonReminderScheduler {
+    private const val TAG = "VelonReminderScheduler"
     private const val CHANNEL_ID = "velon_reminders"
     private const val REQUEST_CODE_NEXT = 4401
 
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_BODY = "extra_body"
 
-    fun todayIso(): String = formatCalendarIso(Calendar.getInstance())
+    fun todayIso(): String = VelonDateUtils.todayIso()
 
-    fun formatCalendarIso(cal: Calendar): String =
-        "%04d-%02d-%02d".format(
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH) + 1,
-            cal.get(Calendar.DAY_OF_MONTH),
-        )
+    fun formatCalendarIso(cal: Calendar): String = VelonDateUtils.formatCalendarIso(cal)
 
-    fun parseIsoToCalendar(iso: String): Calendar? {
-        val parts = iso.split("-")
-        if (parts.size != 3) return null
-        val y = parts[0].toIntOrNull() ?: return null
-        val m = parts[1].toIntOrNull() ?: return null
-        val d = parts[2].toIntOrNull() ?: return null
-        return Calendar.getInstance().apply {
-            set(Calendar.YEAR, y)
-            set(Calendar.MONTH, (m - 1).coerceIn(0, 11))
-            set(Calendar.DAY_OF_MONTH, d.coerceIn(1, 31))
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-    }
+    fun parseIsoToCalendar(iso: String): Calendar? = VelonDateUtils.parseIsoToCalendar(iso)
 
-    fun formatIsoShort(iso: String): String {
-        val cal = parseIsoToCalendar(iso) ?: return iso
-        return SimpleDateFormat("MMM d", Locale.getDefault()).format(cal.time)
-    }
+    fun formatIsoShort(iso: String): String = VelonDateUtils.formatIsoShort(iso)
 
-    fun formatIsoDisplay(iso: String): String {
-        val cal = parseIsoToCalendar(iso) ?: return iso
-        return SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(cal.time)
-    }
+    fun formatIsoDisplay(iso: String): String = VelonDateUtils.formatIsoDisplay(iso)
 
-    fun isFutureDate(iso: String): Boolean {
-        if (iso.isBlank()) return false
-        return iso > todayIso()
-    }
+    fun isFutureDate(iso: String): Boolean = VelonDateUtils.isFutureDate(iso)
 
     private fun weekdayKey(cal: Calendar): String = when (cal.get(Calendar.DAY_OF_WEEK)) {
         Calendar.MONDAY -> "Mon"
@@ -128,13 +102,12 @@ object VelonReminderScheduler {
             if (daysSet.isEmpty()) return
 
             val tParts = reminderTime.split(":")
-            val hour = tParts.getOrNull(0)?.toIntOrNull() ?: 7
-            val minute = tParts.getOrNull(1)?.toIntOrNull() ?: 30
+            val hour = (tParts.getOrNull(0)?.toIntOrNull() ?: 7).coerceIn(0, 23)
+            val minute = (tParts.getOrNull(1)?.toIntOrNull() ?: 30).coerceIn(0, 59)
 
             val startIso = startIsoRaw.ifBlank { todayIso() }
             val endIso = endIsoRaw
 
-            // Search up to 366 days ahead starting from max(today, startDateIso)
             val baseCal = Calendar.getInstance().apply {
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
@@ -169,10 +142,12 @@ object VelonReminderScheduler {
             }
         }
 
+        val workoutsByRoutine = workouts.groupBy { it.routineId }
+        val solosByRoutine = solos.groupBy { it.routineId }
+
         activeRoutines.forEach { routine ->
             val routineEndIso = if (routine.endDateEnabled) routine.endDateIso else ""
-            val routineWorkouts = workouts.filter { it.routineId == routine.id }
-            routineWorkouts.forEach { w ->
+            workoutsByRoutine[routine.id].orEmpty().forEach { w ->
                 considerCandidate(
                     startIsoRaw = routine.startDateIso,
                     endIsoRaw = routineEndIso,
@@ -182,7 +157,7 @@ object VelonReminderScheduler {
                     body = "${routine.name} · Scheduled workout",
                 )
             }
-            solos.filter { it.routineId == routine.id }.forEach { s ->
+            solosByRoutine[routine.id].orEmpty().forEach { s ->
                 considerCandidate(
                     startIsoRaw = routine.startDateIso,
                     endIsoRaw = routineEndIso,
@@ -195,7 +170,7 @@ object VelonReminderScheduler {
         }
 
         // Also schedule standalone solo activities (not attached to any routine)
-        solos.filter { it.routineId == 0L }.forEach { s ->
+        solosByRoutine[0L].orEmpty().forEach { s ->
             considerCandidate(
                 startIsoRaw = todayIso(),
                 endIsoRaw = "",
@@ -215,7 +190,11 @@ object VelonReminderScheduler {
         )
 
         if (bestMillis == Long.MAX_VALUE) {
-            alarmManager.cancel(existingPi)
+            try {
+                alarmManager.cancel(existingPi)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Failed cancelling pending reminder alarm", e)
+            }
             return
         }
 
@@ -229,7 +208,13 @@ object VelonReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarmManager.set(AlarmManager.RTC_WAKEUP, bestMillis, pi)
+        try {
+            alarmManager.set(AlarmManager.RTC_WAKEUP, bestMillis, pi)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Unable to schedule reminder alarm due to permission restriction", e)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Unable to schedule reminder alarm", e)
+        }
     }
 
     fun showNotification(context: Context, title: String, body: String) {
@@ -272,19 +257,29 @@ class ReminderReceiver : BroadcastReceiver() {
         val body = intent.getStringExtra(VelonReminderScheduler.EXTRA_BODY).orEmpty()
         VelonReminderScheduler.showNotification(context, title, body)
 
+        val appCtx = context.applicationContext
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        receiverScope.launch {
             try {
-                val dao = VelonDatabase.getInstance(context.applicationContext).velonDao()
+                val dao = VelonDatabase.getInstance(appCtx).velonDao()
                 VelonReminderScheduler.scheduleNext(
-                    context = context.applicationContext,
+                    context = appCtx,
                     routines = dao.getAllRoutines(),
                     workouts = dao.getAllWorkouts(),
                     solos = dao.getAllSoloActivities(),
                 )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed rescheduling next reminder after alarm fired", e)
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "ReminderReceiver"
+        private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

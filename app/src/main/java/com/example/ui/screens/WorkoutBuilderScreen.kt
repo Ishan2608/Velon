@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1269,7 +1269,7 @@ fun WorkoutBuilderScreen(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = VelonTokens.components.segmented.itemMinHeight)
                                     .clip(CircleShape)
                                     .background(if (selected) c.surfaceContainer else androidx.compose.ui.graphics.Color.Transparent)
                                     .clickable { editExType = typeKey }

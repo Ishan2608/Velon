@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,7 +36,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import com.example.audio.SoloAudioState
+import com.example.audio.SoundCuePlayer
 import com.example.ui.FocusMode
 import com.example.ui.FocusStopwatchState
 import com.example.ui.FocusTimerState
@@ -154,28 +155,16 @@ fun FocusStopwatchScreen(
     }
 
     // Subtle tone cue generator for start/pause/lap feedback
-    val toneGenerator = remember {
-        try {
-            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 45)
-        } catch (_: Throwable) {
-            null
-        }
+    val cuePlayer = remember {
+        SoundCuePlayer(streamType = AudioManager.STREAM_NOTIFICATION, volume = 45)
     }
-    DisposableEffect(Unit) {
-        onDispose {
-            try {
-                toneGenerator?.release()
-            } catch (_: Throwable) {
-            }
-        }
+    DisposableEffect(cuePlayer) {
+        onDispose { cuePlayer.release() }
     }
 
     fun playCue(type: Int, durationMs: Int) {
         if (!state.prefs.soundCuesEnabled) return
-        try {
-            toneGenerator?.startTone(type, durationMs)
-        } catch (_: Throwable) {
-        }
+        cuePlayer.play(type, durationMs)
     }
 
     val elapsedMs = stopwatch.currentElapsedMs(nowMs)
@@ -734,7 +723,7 @@ private fun FocusModeSegment(
     )
     Box(
         modifier = modifier
-            .minimumInteractiveComponentSize()
+            .heightIn(min = VelonTokens.components.segmented.itemMinHeight)
             .then(
                 if (selected && !c.isDark) {
                     Modifier.velonElevation(

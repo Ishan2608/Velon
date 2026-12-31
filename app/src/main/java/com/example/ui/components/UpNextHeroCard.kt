@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.WorkoutEntity
-import com.example.ui.theme.VelonMono
 import com.example.ui.theme.VelonTokens
 
 @Composable

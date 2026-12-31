@@ -19,7 +19,7 @@ For a complete functional specification (screens, components, data models, and b
   - **Stopwatch** mode with a 60-tick analog chrono dial, centisecond readout, laps with **Fastest / Average / Slowest** split analytics, background persistence, and save-to-log.
   - **Timer** mode with custom countdown durations, quick **+1m** extension, optional local audio playlists (**Loop** or **Play once**), completion cue, and save-to-log.
 - **Progress, Custom Trackers & Weekly Goals** — Track weekly `Main` session goals (with manual `−`/`+` overrides), active time, dynamic **My trackers** custom numeric metrics with trend charts on any date, auto-recorded exercise progression charts (`4W`, `3M`, `All`), and 7-day constraint adherence.
-- **Up Next Hero & Motivation Quotes** — Accent **Up Next** card on Home with **Start** and **Mark Done** actions, plus a flat editorial quote card (regular italic **Tinos** serif, overlapping top-left quote badge, subtle lavender border, sage accent rule, and watermark) leading to full quote CRUD with Shuffle and Pinned modes.
+- **Next Card, Today Section & Motivation Quotes** — Separate **Next** card (actionable Flow, Workout, Solo, rest-day preview, or future-start routine card) and **Today** section (progress bar, remaining pill, and session timeline—or a clean empty state when nothing is scheduled), plus a flat editorial quote card (regular italic **Tinos** serif, overlapping top-left quote badge, subtle lavender border, sage accent rule, and watermark) leading to full quote CRUD with Shuffle and Pinned modes.
 - **Smart Reminders** — Local `AlarmManager` notifications for active routines' scheduled workouts and assigned/standalone solo activities.
 - **Calm Theme (Light & Dark)** — A single **Calm** visual language built around **Figtree** UI typography (**Tinos** serif for quotes), airy lavender & sage tonal palettes, soft shadows, and mostly borderless elevated cards. Switch freely between **Light** *(default)* and **Dark** mode in Settings, where you can also find an **About the name** card explaining *Velon*.
 - **Backup & Restore** — Export and import backups as JSON covering all **13 Room tables**, plus **Reset routine schedule** (clears user data, restores Light mode & the 4 built-in quotes) and **Clean slate** (wipes all user data while keeping the 4 built-in quotes).
@@ -32,7 +32,7 @@ Bottom navigation provides **4 top-level tabs**, with **Settings** accessible fr
 
 | Tab | Route | Screen |
 |---|---|---|
-| **Home** | `routine` | Daily hub: streak, Settings icon, quote, Up Next hero card, Today's Progress, Today's Constraints, active routines, quick create actions |
+| **Home** | `routine` | Daily hub: streak, Settings icon, quote, **Next** card, **Today** progress & timeline, Today's Constraints, active routines, quick create actions |
 | **Builder** | `builder` | Swipeable **Workouts** \| **Solo Activities** library (create, reorder, play, edit, delete) |
 | **Focus** | `focus` | **Stopwatch** and **Timer** (with optional local music playlists) |
 | **Progress** | `progress` | Weekly goal, active time, My trackers, dynamic exercise charts, 7-day constraint adherence, routine milestone |

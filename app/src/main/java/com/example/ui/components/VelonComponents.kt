@@ -103,7 +103,6 @@ fun <T> VelonSegmentedControl(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .minimumInteractiveComponentSize()
                         .heightIn(min = style.itemMinHeight)
                         .then(
                             if (isSelected) {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,8 +69,14 @@ import com.example.ui.components.velonHeroSurface
 import com.example.ui.components.velonScreenBackgroundColor
 import com.example.ui.components.velonSwitchColors
 import com.example.ui.components.velonTopInset
+import android.util.Log
+import com.example.data.VelonBackupHelper
 import com.example.ui.theme.VelonTokens
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 @Composable
 fun SettingsScreen(
@@ -81,7 +88,7 @@ fun SettingsScreen(
     onSetKeepAwake: (Boolean) -> Unit,
     exportBackupJson: suspend () -> String,
     onImportBackupJson: (json: String, filename: String, onResult: (Boolean, String) -> Unit) -> Unit,
-    onResetAllData: () -> Unit,
+    onResetProgress: () -> Unit,
     onCleanSlate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -89,7 +96,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var statusMessage by remember { mutableStateOf<String?>(null) }
-    var showResetDialog by remember { mutableStateOf(false) }
+    var showResetProgressDialog by remember { mutableStateOf(false) }
     var showCleanSlateDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -97,14 +104,26 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val json = exportBackupJson()
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(json.toByteArray())
+                try {
+                    val json = withContext(Dispatchers.IO) { exportBackupJson() }
+                    val written = withContext(Dispatchers.IO) {
+                        val stream = context.contentResolver.openOutputStream(uri)
+                            ?: return@withContext false
+                        stream.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                            out.flush()
+                        }
+                        true
                     }
-                }.onSuccess {
-                    statusMessage = "Backup saved successfully"
-                }.onFailure {
+                    statusMessage = if (written) {
+                        "Backup saved successfully"
+                    } else {
+                        "Unable to open destination file for writing"
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("SettingsScreen", "Backup export failed", e)
                     statusMessage = "Unable to save backup file"
                 }
             }
@@ -115,16 +134,50 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            val content = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull()
             val filename = uri.lastPathSegment?.substringAfterLast('/') ?: "backup.json"
-            if (content != null) {
-                onImportBackupJson(content, filename) { _, msg ->
-                    statusMessage = msg
+            scope.launch {
+                val readResult = try {
+                    withContext(Dispatchers.IO) {
+                        val stream = context.contentResolver.openInputStream(uri)
+                            ?: return@withContext Result.failure<String>(
+                                IllegalStateException("Could not open selected file")
+                            )
+                        stream.use { input ->
+                            val buffer = ByteArray(8 * 1024)
+                            val out = ByteArrayOutputStream()
+                            var total = 0
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                total += read
+                                if (total > VelonBackupHelper.MAX_BACKUP_BYTES) {
+                                    return@withContext Result.failure<String>(
+                                        IllegalArgumentException("Backup file exceeds the 10 MB limit")
+                                    )
+                                }
+                                out.write(buffer, 0, read)
+                            }
+                            Result.success(out.toString(Charsets.UTF_8.name()))
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("SettingsScreen", "Backup read failed", e)
+                    Result.failure(e)
                 }
-            } else {
-                statusMessage = "Could not read selected file"
+
+                readResult.onSuccess { content ->
+                    onImportBackupJson(content, filename) { _, msg ->
+                        statusMessage = msg
+                    }
+                }.onFailure { err ->
+                    statusMessage = if (err is IllegalArgumentException && err.message != null) {
+                        err.message
+                    } else {
+                        "Could not read selected file"
+                    }
+                }
             }
         }
     }
@@ -272,7 +325,7 @@ fun SettingsScreen(
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = VelonTokens.components.segmented.itemMinHeight)
                                         .then(
                                             if (active) Modifier.velonElevation(
                                                 VelonTokens.radii.pillShape,
@@ -464,64 +517,28 @@ fun SettingsScreen(
                     )
                     VelonCard {
                         Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { exportLauncher.launch("velon-backup.json") }
-                                    .padding(16.dp)
-                                    .testTag("data_backup_btn"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Backup workouts & progress",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = c.onSurface,
-                                    )
-                                    Text(
-                                        text = "Save routines, logs & milestones to a file",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.onSurfaceVariant,
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Filled.CloudUpload,
-                                    contentDescription = "Export backup",
-                                    tint = c.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                            SettingsActionRow(
+                                title = "Backup workouts & progress",
+                                subtitle = "Save routines, logs & milestones to a file",
+                                icon = Icons.Filled.CloudUpload,
+                                iconContentDescription = "Export backup",
+                                onClick = { exportLauncher.launch("velon-backup.json") },
+                                testTag = "data_backup_btn",
+                                titleColor = c.onSurface,
+                                iconTint = c.onSurfaceVariant,
+                            )
                             HorizontalDivider(color = c.outlineVariant)
                             Column {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { importLauncher.launch(arrayOf("application/json", "*/*")) }
-                                        .padding(16.dp)
-                                        .testTag("data_upload_btn"),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Upload progress",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = c.onSurface,
-                                        )
-                                        Text(
-                                            text = "Select a backup file to restore your data",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = c.onSurfaceVariant,
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.Filled.UploadFile,
-                                        contentDescription = "Import backup",
-                                        tint = c.primary,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
+                                SettingsActionRow(
+                                    title = "Upload progress",
+                                    subtitle = "Select a backup file to restore your data",
+                                    icon = Icons.Filled.UploadFile,
+                                    iconContentDescription = "Import backup",
+                                    onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                                    testTag = "data_upload_btn",
+                                    titleColor = c.onSurface,
+                                    iconTint = c.primary,
+                                )
                                 AnimatedVisibility(visible = statusMessage != null) {
                                     Row(
                                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
@@ -543,56 +560,27 @@ fun SettingsScreen(
                                 }
                             }
                             HorizontalDivider(color = c.outlineVariant)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showResetDialog = true }
-                                    .padding(16.dp)
-                                    .testTag("data_reset_btn"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Reset routine schedule",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = c.error,
-                                )
-                                Icon(
-                                    imageVector = Icons.Filled.RestartAlt,
-                                    contentDescription = "Reset routine schedule",
-                                    tint = c.error,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                            SettingsActionRow(
+                                title = "Reset Progress",
+                                subtitle = "Clear logs, streaks, check-ins & tracker history",
+                                icon = Icons.Filled.RestartAlt,
+                                iconContentDescription = "Reset Progress",
+                                onClick = { showResetProgressDialog = true },
+                                testTag = "data_reset_progress_btn",
+                                titleColor = c.error,
+                                iconTint = c.error,
+                            )
                             HorizontalDivider(color = c.outlineVariant)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showCleanSlateDialog = true }
-                                    .padding(16.dp)
-                                    .testTag("data_clean_slate_btn"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                    Text(
-                                        text = "Clean slate",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = c.error,
-                                    )
-                                    Text(
-                                        text = "Delete all routines, workouts, exercises & logs",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.onSurfaceVariant,
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Filled.DeleteForever,
-                                    contentDescription = "Clean slate",
-                                    tint = c.error,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                            SettingsActionRow(
+                                title = "Clean slate",
+                                subtitle = "Delete all routines, workouts, exercises & logs",
+                                icon = Icons.Filled.DeleteForever,
+                                iconContentDescription = "Clean slate",
+                                onClick = { showCleanSlateDialog = true },
+                                testTag = "data_clean_slate_btn",
+                                titleColor = c.error,
+                                iconTint = c.error,
+                            )
                         }
                     }
                 }
@@ -600,15 +588,21 @@ fun SettingsScreen(
         }
     }
 
-    if (showResetDialog) {
+    if (showResetProgressDialog) {
         AlertDialog(
-            onDismissRequest = { showResetDialog = false },
+            onDismissRequest = { showResetProgressDialog = false },
             shape = velonDialogShape(),
             containerColor = velonDialogContainerColor(),
-            title = { Text("Reset routine schedule?", color = c.onSurface, style = MaterialTheme.typography.titleLarge) },
+            title = {
+                Text(
+                    "Reset Progress?",
+                    color = c.onSurface,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
             text = {
                 Text(
-                    "This clears all routines, workouts, solo activities, flows, constraints, custom trackers, logs, and progress history, resets appearance to Light mode, and restores the 4 built-in quotes. Consider saving a backup first.",
+                    "This clears all completed session logs, streaks, weekly active minutes and session counts, exercise progress history, daily constraint check-ins, solo completion counts, and tracked metric entries. Your routines, workouts, flows, exercises, activities, quotes, and settings are kept.",
                     color = c.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -616,15 +610,19 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onResetAllData()
-                        showResetDialog = false
+                        onResetProgress()
+                        showResetProgressDialog = false
                     },
                     shape = VelonTokens.components.button.shape,
                     colors = velonDestructiveButtonColors(),
+                    modifier = Modifier.testTag("reset_progress_confirm_btn"),
                 ) { Text("Reset") }
             },
             dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) {
+                TextButton(
+                    onClick = { showResetProgressDialog = false },
+                    modifier = Modifier.testTag("reset_progress_cancel_btn"),
+                ) {
                     Text("Cancel", color = c.onSurfaceVariant)
                 }
             },
@@ -707,6 +705,48 @@ private fun PreferenceToggleRow(
             onCheckedChange = onCheckedChange,
             colors = velonSwitchColors(),
             modifier = Modifier.testTag(testTag),
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconContentDescription: String,
+    onClick: () -> Unit,
+    testTag: String,
+    titleColor: Color,
+    iconTint: Color,
+) {
+    val c = VelonTokens.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(16.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = titleColor,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = icon,
+            contentDescription = iconContentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(22.dp),
         )
     }
 }

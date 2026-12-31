@@ -208,7 +208,7 @@ data class VelonSegmentedStyle(
     val isPill: Boolean = true,
     val cornerRadius: Dp = 18.dp,
     val trackPadding: Dp = 4.dp,
-    val itemMinHeight: Dp = 42.dp,
+    val itemMinHeight: Dp = 48.dp,
     val activeElevation: Dp = 6.dp,
     val borderWidth: Dp = 0.dp,
 ) {

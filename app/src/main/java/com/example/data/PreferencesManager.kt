@@ -47,6 +47,7 @@ class PreferencesManager(private val context: Context) {
         val PROGRESS_SEED_CLEANUP_DONE = booleanPreferencesKey("progress_seed_cleanup_v1")
         val DEFAULT_QUOTES_SEEDED = booleanPreferencesKey("default_quotes_seeded_v1")
         val CLEAN_SLATE_DEFAULT_DONE = booleanPreferencesKey("clean_slate_default_v1")
+        val DEFAULT_WORKOUTS_SEEDED = booleanPreferencesKey("default_workouts_seeded_v2")
         val FOCUS_TIMER_DURATION_SEC = intPreferencesKey("focus_timer_duration_sec")
         val FOCUS_TIMER_MUSIC_JSON = stringPreferencesKey("focus_timer_music_json")
         val FOCUS_TIMER_LOOP_MUSIC = booleanPreferencesKey("focus_timer_loop_music")
@@ -125,6 +126,16 @@ class PreferencesManager(private val context: Context) {
         }
     }
 
+    suspend fun syncSessionStatsOnRemove(removedMinutes: Int, streakDays: Int) {
+        context.velonDataStore.edit { prefs ->
+            val currentMin = prefs[Keys.WEEKLY_MINUTES] ?: 0
+            if (removedMinutes > 0) {
+                prefs[Keys.WEEKLY_MINUTES] = (currentMin - removedMinutes).coerceAtLeast(0)
+            }
+            prefs[Keys.STREAK_DAYS] = streakDays
+        }
+    }
+
     suspend fun adjustWeeklySessionsDone(delta: Int) {
         context.velonDataStore.edit { prefs ->
             val currentDone = prefs[Keys.WEEKLY_DONE] ?: 0
@@ -160,6 +171,13 @@ class PreferencesManager(private val context: Context) {
         context.velonDataStore.edit { it[Keys.CLEAN_SLATE_DEFAULT_DONE] = done }
     }
 
+    suspend fun isDefaultWorkoutsSeeded(): Boolean =
+        context.velonDataStore.data.first()[Keys.DEFAULT_WORKOUTS_SEEDED] ?: false
+
+    suspend fun setDefaultWorkoutsSeeded(done: Boolean) {
+        context.velonDataStore.edit { it[Keys.DEFAULT_WORKOUTS_SEEDED] = done }
+    }
+
     suspend fun clearAllStats() {
         context.velonDataStore.edit {
             it[Keys.STREAK_DAYS] = 0
@@ -172,16 +190,11 @@ class PreferencesManager(private val context: Context) {
         }
     }
 
-    suspend fun resetDefaults() {
+    suspend fun resetProgressStats() {
         context.velonDataStore.edit {
-            it[Keys.IS_DARK_MODE] = false
             it[Keys.STREAK_DAYS] = 0
             it[Keys.WEEKLY_DONE] = 0
-            it[Keys.WEEKLY_GOAL] = 5
             it[Keys.WEEKLY_MINUTES] = 0
-            it[Keys.QUOTE_MODE] = "shuffle"
-            it[Keys.ACTIVE_QUOTE_ID] = 0L
-            it[Keys.HAS_INITIALIZED] = true
         }
     }
 }
