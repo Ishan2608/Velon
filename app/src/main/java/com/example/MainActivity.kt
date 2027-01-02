@@ -1,6 +1,7 @@
 package com.example
 
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -10,6 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.example.data.PreferencesManager
+import com.example.ui.theme.VelonTokens
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,9 +63,18 @@ import com.example.ui.theme.VelonTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val cachedDark = PreferencesManager(this).readCachedDarkMode()
+        window.setBackgroundDrawable(
+            ColorDrawable(if (cachedDark) 0xFF1D1B23.toInt() else 0xFFF7F6FA.toInt())
+        )
+        val barStyle = if (cachedDark) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle,
         )
         setContent {
             VelonApp()
@@ -106,9 +123,24 @@ fun VelonApp(vm: VelonViewModel = viewModel()) {
 
     VelonTheme(
         isDark = isDark,
+        animateChanges = state.isLoaded,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             VelonAmbientBackdrop()
+            if (!state.isLoaded) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_velon_logo),
+                        contentDescription = "Loading Velon",
+                        tint = VelonTokens.colors.primary,
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
+                return@Box
+            }
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = ComposeColor.Transparent,

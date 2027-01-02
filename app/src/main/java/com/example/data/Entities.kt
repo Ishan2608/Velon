@@ -132,6 +132,21 @@ data class SoloActivityEntity(
     val reminderTime: String = "07:30",
 )
 
+fun SessionLogEntity.matchesSoloActivity(
+    soloName: String,
+    dayStartMs: Long,
+    dayEndMs: Long,
+): Boolean = !isManualEntry &&
+    workoutId == 0L &&
+    workoutTitle.equals(soloName, ignoreCase = true) &&
+    completedAtMillis in dayStartMs until dayEndMs
+
+fun SoloActivityEntity.isDoneInLogs(
+    logs: List<SessionLogEntity>,
+    dayStartMs: Long,
+    dayEndMs: Long,
+): Boolean = logs.any { it.matchesSoloActivity(name, dayStartMs, dayEndMs) }
+
 fun encodeMusicTracks(tracks: List<SoloMusicTrack>): String {
     val arr = org.json.JSONArray()
     tracks.forEach { t ->

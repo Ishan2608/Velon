@@ -10,7 +10,7 @@ Read this section **first** before designing, generating, or rebuilding any scre
 
 | Rule | Meaning |
 |---|---|
-| **Clean slate by default** | First launch seeds **zero** sample routines, workouts, rounds, exercises, solo activities, flows, daily constraints, progress entries, tracked values, or session logs. Only the **4 built-in motivation quotes** are seeded so the app starts calm and ready for the user's own data. |
+| **Clean slate by default (with built-in starter library)** | First launch seeds **zero** sample routines, flows, daily constraints, progress entries, tracked values, or session logs. It seeds only the **4 built-in motivation quotes**, **4 default standalone workouts** (`Full Body Activation`, `Full Body Strength`, `Isometric Holds`, `Cool Down`), and **1 default standalone solo activity** (`LISS Cardio`, 40 min, Tue/Thu/Sat). |
 | **NO hardcoded exercises in Progress or UI** | Exercises like *"Push-ups"*, *"Forearm Plank"*, *"Wall Sit"*, *"Jumping Jacks"*, or *"Bulgarian Split Squat"* are **NOT** built-in trackers or required metrics. They must **never** appear as fixed progress bars, fixed chart titles, or hardcoded rows on the Progress screen or anywhere else in the UI. |
 | **100% dynamic user-driven data** | Routines, workouts, rounds, exercises, solo activities, daily constraints, and custom tracked values are all created and owned dynamically by the user and read from Room. |
 | **Empty states are first-class** | When the user has no completed sessions, no routines, or has not added a custom value yet, Home, Progress charts, and **My trackers** **must** show clean empty states—never fake/example numbers, fake streaks, or pre-filled progress bars. |
@@ -41,18 +41,18 @@ Throughout this specification, concrete names appear **only** inside:
 - Monitor **Today's Progress**, **Today's Constraints**, equal-height **Weekly Goal** (counting only `Main` workouts and manual adjustments) and **Active Time** cards, **My trackers**, dynamic **Exercise Progression** charts, **Streak**, and **7-Day Constraint Adherence**.
 - Use a persistent **Focus** tab with both **Stopwatch** (laps & split analytics) and **Countdown Timer** (custom duration, `+1m` quick-add, optional local audio playlists with **Loop** / **Play once**, completion cue, save-to-log).
 - Manage **Motivation Quotes** (Shuffle or Pinned mode, enlarged quote cards, full CRUD) with **4 built-in quotes** preserved on fresh install, Reset, and Clean slate.
-- Switch **Calm** appearance between **Light** *(default)* and **Dark** mode in **Settings**, plus read the **About the name** origin card for *Velon*.
-- Export and import full JSON backups (covering all **13 Room tables**), reset all data to clean defaults, or wipe everything to a **Clean slate** (both keep/restore the 4 built-in quotes).
+- Switch **Calm** appearance between **Light** *(default)* and **Dark** mode in **Settings** (with instant cold-start theme restore via `velon_startup_prefs` and no light-to-dark flash), plus read the **About the name** origin card for *Velon*.
+- Export and import full JSON backups (covering all **13 Room tables**, validated in memory with a 10 MB safety limit on `Dispatchers.IO`), use **Reset Progress** to wipe logs/stats while keeping routines & workouts, or wipe everything to a **Clean slate** (preserving/re-seeding the 4 built-in quotes).
 
 ### System Capabilities, Persistence & Codebase Footprint
-- **Codebase:** **40 Kotlin files** organized under `MainActivity.kt` (1), `audio/` (1), `data/` (6), `reminders/` (1), `ui/VelonViewModel.kt` (1), `ui/components/` (12), `ui/screens/` (14: 13 screens + `FocusTimerContent.kt`), and `ui/theme/` (4). Bundled fonts in `res/font/`: `figtree.ttf` and `tinos.ttf`.
-- **Local persistence:** Room SQLite (`velon.db`, **schema v9**, **13 tables**, migrations `1→9`) + Jetpack DataStore (`velon_prefs`). No cloud backend or accounts.
-- **Reminders:** `AlarmManager` (`RTC_WAKEUP`) + `BroadcastReceiver` (`ReminderReceiver`, `exported="false"`) + notification channel (`velon_reminders`). Supports active routines' workouts and both routine-assigned and standalone solo activities. (Flows derive schedules from their member workouts and do not schedule separate alarms.)
+- **Codebase:** **43 Kotlin files** under `app/src/main/java/com/example`: `MainActivity.kt` (1), `audio/` (2: `SoloAudioController.kt`, `SoundCueHelper.kt`), `data/` (6), `domain/` (1: `WorkoutPlanning.kt`), `reminders/` (1), `ui/VelonViewModel.kt` (1), `ui/components/` (12), `ui/screens/` (14: 13 screens + `FocusTimerContent.kt`), `ui/theme/` (4), and `util/` (1: `VelonDateUtils.kt`). Plus **3** unit test files under `app/src/test/java/com/example/` (`ExampleUnitTest.kt`, `ExampleRobolectricTest.kt`, `VelonLogicTest.kt`). Bundled fonts in `res/font/`: `figtree.ttf` and `tinos.ttf`.
+- **Local persistence:** Room SQLite (`velon.db`, **schema v9**, **13 tables**, migrations `1→9`) + Jetpack DataStore (`velon_prefs`) + fast synchronous launch theme cache (`velon_startup_prefs`). Explicit cloud/device backup rules live in `res/xml/data_extraction_rules.xml`. No cloud backend or accounts.
+- **Reminders:** `AlarmManager` (`RTC_WAKEUP`) + `BroadcastReceiver` (`ReminderReceiver`, `exported="false"`) + notification channel (`velon_reminders`). Supports active routines' workouts and both routine-assigned and standalone solo activities, with strict `VelonDateUtils` parsing and guarded alarm calls. (Flows derive schedules from their member workouts and do not schedule separate alarms.)
 - **Permissions:** `POST_NOTIFICATIONS` (runtime permission on Android 13+).
-- **Local audio access:** Android Storage Access Framework (`ActivityResultContracts.OpenMultipleDocuments()` with `audio/*`) with persisted URI read permissions where supported. Zero broad storage permissions.
-- **Backup I/O:** JSON export/import via document picker (`VelonBackupHelper`, backward-compatible with older backups).
+- **Local audio access:** Android Storage Access Framework (`ActivityResultContracts.OpenMultipleDocuments()` with `audio/*`) with persisted URI read permissions where supported. Zero broad storage permissions. Playback uses `prepareAsync()`, a `playbackGeneration` guard, and a lowercase local URI scheme allowlist (`content`, `file`, `android.resource`).
+- **Backup I/O:** JSON export/import via document picker (`VelonBackupHelper`, returning `sealed interface BackupImportResult`, enforcing `MAX_BACKUP_BYTES = 10 MB`, running on `Dispatchers.IO`, validating fully before atomic `runInTransaction` restore, reconciling solo daily flags, and syncing `STREAK_DAYS`).
 - **CLI / ZIP-to-APK Setup:** Includes `gradlew.bat`, `build-apk.sh`, `build-apk.ps1`, `.github/workflows/build-apk.yml`, and CLI-focused instructions in `README.md`.
-- **Screen control:** Edge-to-edge `WindowInsets` handling (dynamic light/dark status & navigation bar icons) and optional `FLAG_KEEP_SCREEN_ON` during active Workout, Solo, and Focus playback.
+- **Screen control:** Edge-to-edge `WindowInsets` handling (matching `themes.xml` / `values-night/themes.xml` window backgrounds and dynamic light/dark system bar icons) and optional `FLAG_KEEP_SCREEN_ON` during active Workout, Solo, and Focus playback.
 
 ---
 
@@ -75,7 +75,7 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
 | 11 | **Workout / Flow Complete Summary** | `summary` | No | Post-session completion summary with duration, loops/workouts, reps, tag/goal status, and dynamic highlights |
 | 12 | **Focus (Stopwatch & Timer)** | `focus` | Yes (`Focus`) | Background-safe centisecond stopwatch with laps **and** countdown timer with optional local audio playlists |
 | 13 | **Progress Tracker** | `progress` | Yes (`Progress`) | Equal-height Weekly Goal & Active Time cards, **My trackers**, dynamic exercise charts, solo adherence, 7-day constraint adherence, routine milestone & archive |
-| 14 | **Settings** | `settings` | No | **About the name** ("Velon") card, Calm **Light / Dark** toggle, playback toggles, Treasure Vault, JSON backup/import, reset & clean slate |
+| 14 | **Settings** | `settings` | No | **About the name** ("Velon") card, Calm **Light / Dark** toggle, playback toggles, Treasure Vault, JSON backup/import, **Reset Progress**, and **Clean slate** |
 
 ### Bottom Navigation Behavior
 - Tabs (`VelonTab`): `Home` (`routine`), `Builder` (`builder`), `Focus` (`focus`), `Progress` (`progress`).
@@ -164,7 +164,7 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
     2. **Assigned Workouts** (drag-to-reorder via `routineSortOrder`, inline weekday chips, reminder time button, tag selector `WORKOUT_TAGS`, unassign, create new).
     3. **Auto-Play Flows** (ordered sequences rendered with `FlowSequenceStrip`, edit/delete, `+ Create Flow`).
     4. **Assign Existing Workout** picker section.
-    5. **Solo Activities** (routine-assigned solos with unassign/edit, plus **Assign Existing Solo** section).
+    5. **Solo Activities** (routine-assigned solos with full-width, evenly spaced equal-width weekday cards, unassign/edit, plus **Assign Existing Solo** section).
     6. **Daily Notes & Constraints** definitions (`counter`, `yesno`, `text`) with today's live preview status.
   - Sticky bottom action bar (`Add solo activity`, `Save routine`).
   - Dialogs:
@@ -306,7 +306,7 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
 ### Screen 9: Active Workout Player (`player`)
 - **File / Shell:** `ui/screens/ActivePlayerScreen.kt` · Bottom bar: **Hidden** · `BackHandler(onBack = onExit)`.
 - **UI Components & Dialogs:**
-  - Adaptive **portrait** (scrollable) and **landscape/wide** (4-zone non-scrolling) layouts.
+  - Adaptive **portrait** (scrollable) and **landscape/wide** (4-zone non-scrolling) layouts. In **landscape**, the **Timer**, **Reps**, and **Rotation** icon controls are stacked vertically in a `Column` beside the vertical progress bar.
   - Top bar with `VelonCircleIconButton` (exit), workout/flow label (`{flowName} · {idx+1}/{size}` when in Flow), overall progress bar, and mode switcher (`timed` / `reps`).
   - `TimerAmbientGlow` + `StylizedTimerRing` (ambient aura, sonar pulse, rotating dashed orbital arc, 36 dial ticks, glowing sweep arc + leading bead, breathing phase dot, spring-pop animated countdown digits).
   - Phase states & labels: **`Prepare`** (`5s`, headline **`"Get Ready"`**, hides exercise name until work starts), **`Work`**, **`Break`**, **`Set break`**, **`Round break`**, and **`Workout break`** (for Flow inter-workout transitions).
@@ -314,8 +314,8 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
   - Rep-based controls: `−`/`+` rep stepper (`rep_dec_btn` / `rep_inc_btn`), set chips (`rep_set_$setNum`, 4 per row), and complete step button (`rep_complete_step_btn`).
   - Transport bar: Previous (`player_prev_btn`), Play/Pause (`player_pause_btn`), Next (`player_next_btn`).
 - **State & Data Flows:**
-  - **Reads:** `currentPlayerWorkout`, `buildPlayerSteps(workout)`, `rounds`, `exercises`, `activeFlow` (`flowLabel`, `nextFlowWorkoutTitle`, `flowBreakAfterSec`, `skipInitialPrepare`), `prefs.soundCuesEnabled`, `prefs.keepScreenAwakeEnabled`. Keyed via `key(workout.id, activeFlow?.flowId, activeFlow?.currentIndex)` so Flow transitions cleanly reset player state.
-  - **Writes / Side Effects:** Keeps screen awake when `keepScreenAwakeEnabled = true`; plays `ToneGenerator` audio cues when `soundCuesEnabled = true`. On completion calls `finishWorkoutSession(workout, roundCount, durationSec, repsLogged, onAdvanceInFlow, onDone)` (logs `SessionLogEntity`, increments weekly goal if `Main`, adds active minutes, records deduplicated `progress_entries` for the workout's actual exercises). On exit calls `exitPlayer()`.
+  - **Reads:** `currentPlayerWorkout`, `buildPlayerSteps(workout)` (delegated to `WorkoutPlanning`), `rounds`, `exercises`, `activeFlow` (`flowLabel`, `nextFlowWorkoutTitle`, `flowBreakAfterSec`, `skipInitialPrepare`), `prefs.soundCuesEnabled`, `prefs.keepScreenAwakeEnabled`. Keyed via `key(workout.id, activeFlow?.flowId, activeFlow?.currentIndex)` so Flow transitions cleanly reset player state.
+  - **Writes / Side Effects:** Keeps screen awake when `keepScreenAwakeEnabled = true`; plays audio cues via `SoundCueHelper` (`SoundCuePlayer`) when `soundCuesEnabled = true`. On completion calls `finishWorkoutSession(workout, roundCount, durationSec, repsLogged, onAdvanceInFlow, onDone)` (logs `SessionLogEntity`, increments weekly goal if `Main`, adds active minutes, records deduplicated `progress_entries` for the workout's actual exercises). On exit calls `exitPlayer()`.
 - **User Actions & Navigation:**
   - Back or Exit button → `exitPlayer()` → pops back.
   - Play / Pause timer, jump Previous / Next step, skip prepare or break.
@@ -338,7 +338,7 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
   - Primary CTA button **`Finish & log activity`** (`solo_finish_log_btn`).
 - **State & Data Flows:**
   - **Reads:** `currentActiveSolo`, `playMusic`, `loopMusic`, `prefs.keepScreenAwakeEnabled`.
-  - **Writes / Side Effects:** Manages local `MediaPlayer` playback with graceful error feedback for unreadable/missing URIs and releases resources on dispose/finish. Keeps screen awake when `keepScreenAwakeEnabled = true`.
+  - **Writes / Side Effects:** Manages local `MediaPlayer` playback via `SoloAudioController` (`prepareAsync()`, `playbackGeneration` guard, lowercase local URI scheme allowlist `content`/`file`/`android.resource`, graceful error feedback and safe release on dispose/finish/error). Keeps screen awake when `keepScreenAwakeEnabled = true`.
   - **Writes via `VelonViewModel`:** `updateSoloActivity` (persists newly added tracks or toggled `loopMusic`), `completeSoloSession(solo, elapsedSec)` (sets `isCompletedToday = true`, increments `loggedCount`, inserts non-goal `SessionLogEntity(workoutId = 0L, countedForGoal = false)`, adds active minutes).
 - **User Actions & Navigation:**
   - Back or Exit → releases `MediaPlayer` and pops back without logging.
@@ -445,23 +445,23 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
   - **`Data`** `VelonCard`:
     - **Backup workouts & progress** (`data_backup_btn` via `ActivityResultContracts.CreateDocument`).
     - **Upload progress** (`data_upload_btn` via `ActivityResultContracts.OpenDocument`).
-    - **Reset routine schedule** (`data_reset_btn`).
-    - **Clean slate** (`data_clean_slate_btn`).
+    - **Reset Progress** (`data_reset_btn`, rendered via reusable `SettingsActionRow`).
+    - **Clean slate** (`data_clean_slate_btn`, rendered via reusable `SettingsActionRow`).
   - Dialogs:
-    - `AlertDialog`: **Reset routine schedule?**.
+    - `AlertDialog`: **Reset Progress?**.
     - `AlertDialog`: **Start with a clean slate?**.
 - **State & Data Flows:**
   - **Reads:** `prefs` (`isDarkMode`, `soundCuesEnabled`, `autoRotateEnabled`, `keepScreenAwakeEnabled`), `archivedRoutines`, `sessionLogs`.
-  - **Writes via `VelonViewModel` / `VelonBackupHelper`:** `setDarkMode`, `setSoundCues`, `setAutoRotate`, `setKeepAwake`, `exportBackupJson` (writes all 13 Room tables), `importBackupJson` (restores all 13 tables with backward compatibility), `resetRoutineSchedule` (clears 13 tables, resets prefs to Light defaults, keeps 4 built-in quotes, reschedules alarms), `cleanSlate` (clears 13 tables, zeroes stats, keeps 4 built-in quotes, cancels/reschedules alarms).
+  - **Writes via `VelonViewModel` / `VelonBackupHelper`:** `setDarkMode` (updates DataStore + `velon_startup_prefs` cache), `setSoundCues`, `setAutoRotate`, `setKeepAwake`, `exportBackupJson` (file I/O & serialization on `Dispatchers.IO`, writes all 13 Room tables), `importBackupJson` (`BackupImportResult`, 10 MB limit, full in-memory validation before atomic transaction restore, resets stale selection state, reconciles solo daily flags & streak), `resetProgress` (transactional wipe of `session_logs`, `progress_entries`, `routine_note_daily_logs`, `tracked_value_entries`, plus bulk SQL `resetSoloProgress()` / `resetNoteProgress()` and `prefs.resetProgressStats()`—keeps routines, workouts, solos, quotes, and tracker definitions), `cleanSlate` (clears 13 tables, zeroes stats, keeps 4 built-in quotes, cancels/reschedules alarms).
 - **User Actions & Navigation:**
   - Back → pops back to `routine` or `progress`.
   - Toggle Calm Light / Dark theme (live update across app & system bar icons).
   - Toggle Sound cues, Auto-rotate player, and Keep screen awake.
   - Export JSON backup via system document creator or import JSON backup via system document picker.
-  - Reset routine schedule or Clean slate → confirmation dialog → resets state and navigates to `routine` (`popUpTo(VelonTab.Routine.route) { inclusive = true }`).
+  - **Reset Progress** or **Clean slate** → confirmation dialog → executes action (Clean slate navigates to `routine` clearing the back stack).
 - **Empty, Edge & Special States:**
   - Treasure vault displays `0` archived routines / `0` sessions honestly when empty.
-  - Both Reset and Clean slate always preserve/re-seed the **4 built-in motivation quotes**.
+  - **Clean slate** preserves/re-seeds the **4 built-in motivation quotes**; **Reset Progress** keeps all routines, workouts, solos, quotes, and tracker definitions untouched.
 
 ---
 
@@ -493,16 +493,17 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
 - `7 → 8`: Created `tracked_values` and `tracked_value_entries` tables with index on `valueId`.
 - `8 → 9`: Added `breakBetweenWorkoutsSec INTEGER NOT NULL DEFAULT 30` to `workout_flows`.
 
-### 4.2 DataStore Preferences (`velon_prefs` / `VelonPreferences`)
+### 4.2 DataStore Preferences (`velon_prefs` / `VelonPreferences`) & Startup Cache (`velon_startup_prefs`)
+- `velon_startup_prefs` (`SharedPreferences`, `MODE_PRIVATE`): mirrors `cached_is_dark_mode` for synchronous cold-start reads before DataStore emits its first value.
 - `is_dark_mode` (default `false` — Light mode)
 - `sound_cues` (`true`), `auto_rotate` (`true`), `keep_awake` (`true`)
 - `quote_mode` (`"shuffle"`), `active_quote_id` (`0L`)
 - `streak_days` (`0`), `weekly_done` (`0`), `weekly_goal` (`5`), `weekly_minutes` (`0`)
 - `focus_timer_duration_sec` (default `420` = 7 min), `focus_timer_music_json` (`"[]"`), `focus_timer_loop_music` (`true`)
-- One-time migration/initialization flags: `has_initialized`, `progress_seed_cleanup_v1`, `default_quotes_seeded_v1`, `clean_slate_default_v1`.
+- One-time migration/initialization flags: `has_initialized`, `progress_seed_cleanup_v1`, `default_quotes_seeded_v1`, `clean_slate_default_v1`, `default_workouts_seeded_v2`.
 
 ### 4.3 In-Memory State Models (`VelonViewModel`)
-- **`VelonUiState`:** Reactive `StateFlow` combining all 13 Room tables + `VelonPreferences` + selection state (`selectedRoutineId`, `selectedDay` defaulting to today's weekday via `todayWeekdayShort()`, `activeBuilderWorkoutId`, `activePlayerWorkoutId`, `activeFlow`, `activeSoloId`, `targetAddRoundId`, `targetSoloRoutineId`, `lastSessionSummary`). Effective streak is computed dynamically from `sessionLogs` when non-empty.
+- **`VelonUiState`:** Eagerly shared (`SharingStarted.Eagerly`) reactive `StateFlow` combining `isSeedReady` (`isLoaded`), all 13 Room tables + `VelonPreferences` + selection state (`selectedRoutineId`, `selectedDay` defaulting to today's weekday via `todayWeekdayShort()`, `activeBuilderWorkoutId`, `activePlayerWorkoutId`, `activeFlow`, `activeSoloId`, `targetAddRoundId`, `targetSoloRoutineId`, `lastSessionSummary`). Effective `streakDays` is always derived from `sessionLogs` (all activity types, deduplicated by calendar day), and each solo's `isCompletedToday` is derived live from today's `sessionLogs` via `isDoneInLogs(...)`.
 - **`FocusMode` (`Stopwatch` \| `Timer`), `FocusStopwatchState`, `FocusLap`, `FocusTimerState`, `SoloAudioState`.**
 - **`ActiveFlowSession` (includes `breakBetweenWorkoutsSec`), `PlayerStep`, `LastSessionSummary`, `SoloMusicTrack`.**
 
@@ -510,21 +511,27 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
 
 ## 5. Core Data Flows & Business Rules
 
-1. **Startup & Clean-Slate Default:** `seedIfEmpty()` runs once when `has_initialized == false`: seeds **only** the 4 built-in quotes (no sample routines, workouts, solos, logs, streaks, or progress entries). Older pre-fix installs run one-time cleanup helpers (`cleanupLegacySeededProgressEntries()`, `removeLegacySeededSampleData()`, and `ensureDefaultQuotesPresent()`).
-2. **Clean Slate vs. Reset:**
+1. **Startup, Cold-Start Splash & Default Seeding:**
+   - `MainActivity` reads `readCachedDarkMode()` synchronously, sets the window background & system bars to match, and renders centered `ic_velon_logo` on `VelonAmbientBackdrop` until `state.isLoaded == true` (skipping the initial theme crossfade via `VelonTheme(animateChanges = state.isLoaded)` so there is zero white/empty-data or light-to-dark flash).
+   - `seedIfEmpty()` runs once when `has_initialized == false`: seeds the **4 built-in quotes**, **4 ordered default standalone workouts** (**1. `Full Body Activation`** Warm Up, **2. `Full Body Strength`** Main, **3. `Isometric Holds`** Main, **4. `Cool Down`** Cool Down — with last exercise break set to `0s` per round where rounds have inter-round breaks), and **1 default solo activity** (`LISS Cardio`, 40 min, `Tue,Thu,Sat`). Upgrading installs run one-time helpers (`cleanupLegacySeededProgressEntries()`, `removeLegacySeededSampleData()`, `ensureDefaultQuotesPresent()`, and `seedDefaultWorkoutsAndSolo(skipIfExisting = true)`).
+   - `repo.reconcileDailySoloFlags()` runs immediately after seeding before `isSeedReady.value = true`.
+2. **Clean Slate vs. Reset Progress:**
    - **Clean slate:** Clears all **13** Room tables, zeroes DataStore stats (`streakDays = 0`, `weeklySessionsDone = 0`, `weeklyActiveMinutes = 0`), sets `has_initialized = true`, re-seeds the 4 built-in quotes, cancels/reschedules reminders.
-   - **Reset routine schedule:** Clears all **13** Room tables, resets preferences to Light mode defaults (`resetDefaults()`), re-seeds the 4 built-in quotes, reschedules reminders.
-3. **Future-Start Routine Rule:** `RoutineEntity.isFutureStart(todayIso)` returns `true` when `startDateIso > todayIso`. Future-start routines are excluded from Home's **Today** section and **Today's Constraints**, labeled `Starts MMM d` on Home and Routine Details, previewed on Home's **Next** card (without any redundant **Upcoming routine** section) using a 366-day routine-scoped lookup, and shown with a schedule-preview banner and preview-only daily check-in card on Routine Details.
-4. **Cascades:**
-   - **Delete Routine:** Unassigns its workouts and solo activities to `routineId = 0L` (preserving them as Standalone in Builder); deletes its notes (+ daily logs) and workout flows; reschedules reminders.
+   - **Reset Progress:** Runs in a transaction clearing `session_logs`, `progress_entries`, `routine_note_daily_logs`, and `tracked_value_entries`, executing bulk SQL `resetSoloProgress()` and `resetNoteProgress()`, and clearing `STREAK_DAYS` / `WEEKLY_DONE` / `WEEKLY_MINUTES` via `prefs.resetProgressStats()`. Routines, workouts, rounds, exercises, flows, solo definitions, notes definitions, quotes, and tracker definitions are preserved.
+3. **Streak Counting Rule:** `computeStreakDays(logs)` counts **any** logged activity per calendar day (`yyyy-MM-dd`) regardless of tag (`Warm Up`, `Main`, `Cool Down`, `Endurance`, Solo, Focus). Multiple activities on the same day are deduplicated into a single `HashSet` entry so 3 activities on one day add **1** streak day (not 3). Yesterday-only logs keep the streak alive until the day ends; missing both today and yesterday returns `0`.
+4. **Solo Daily Completion (Single Source of Truth):** `SessionLogEntity.matchesSoloActivity(soloName, dayStartMs, dayEndMs)` and `SoloActivityEntity.isDoneInLogs(logs, dayStartMs, dayEndMs)` treat `session_logs` (`!isManualEntry && workoutId == 0L && title matches case-insensitively`) as the single source of truth. This powers `hasTodaySoloSessionLog`, `removeTodaySoloSessionLogs`, `reconcileDailySoloFlags()` (on startup and backup restore), and live derivation inside `VelonUiState`. `toggleSoloLogged` checks `hasTodaySoloSessionLog` fresh at tap time so toggling works cleanly across midnight.
+5. **Future-Start Routine Rule:** `RoutineEntity.isFutureStart(todayIso)` returns `true` when `startDateIso > todayIso`. Future-start routines are excluded from Home's **Today** section and **Today's Constraints**, labeled `Starts MMM d` on Home and Routine Details, previewed on Home's **Next** card (without any redundant **Upcoming routine** section) using a 366-day routine-scoped lookup, and shown with a schedule-preview banner and preview-only daily check-in card on Routine Details.
+6. **Cascades & Atomicity:**
+   - **Delete Routine:** Runs inside `runInTransaction`; unassigns its workouts and solo activities to `routineId = 0L` (preserving them as Standalone in Builder); deletes its notes via `deleteNote(n.id)` (also clearing `routine_note_daily_logs` with no orphans) and deletes its workout flows; reschedules reminders.
    - **Delete Workout:** Deletes owned rounds & exercises; removes workout ID from all flows; reschedules reminders.
-   - **Delete Note / Constraint:** Deletes all owned `routine_note_daily_logs`.
+   - **Delete Note / Constraint:** Deletes all owned `routine_note_daily_logs` (note updates reuse `upsertTodayNoteLog` helper in `VelonViewModel`).
    - **Delete Tracked Value:** Deletes all owned `tracked_value_entries`.
-5. **Auto Exercise Progress Recording:** `recordWorkoutExerciseProgress(workout)` deduplicates exercises by `(lowercase name, type)` inside the completed/marked-done workout and inserts only those exercises into `progress_entries`.
-6. **Daily Constraint Adherence:** Computed over `recentDaysIso(7)` from `routine_note_daily_logs`. Only `counter` (capped at `dailyTarget`) and `yesno` (`yesNoState == 1`) contribute to the 7-day percentage; `text` daily notes are never penalized.
-7. **Weekly Goal vs. Active Time:** Only workouts tagged **`Main`** and manual `+` entries increment `weeklySessionsDone`. Non-`Main` workouts (`Warm Up`, `Cool Down`, `Endurance`), Solo Activities, and Focus sessions still add active minutes (`durationSec / 60`, min `1` min when `durationSec > 0`) with `countedForGoal = false`.
-8. **Reminders (`VelonReminderScheduler`):** Schedules the single earliest upcoming alarm across active routines' workouts, routine-assigned solos, and standalone solos (`routineId = 0L`), searching up to 366 days ahead (starting no earlier than `routine.startDateIso`) and rescheduling via `goAsync()` after each trigger.
-9. **Backup Export/Import (`VelonBackupHelper`):** JSON (`app: "Velon"`, `version: 1`) containing all **13** Room table arrays, including `breakBetweenWorkoutsSec` on `workout_flows`. Newer arrays import conditionally for backward compatibility with older backup files.
+7. **Auto Exercise Progress Recording:** `recordWorkoutExerciseProgress(workout)` deduplicates exercises by `(lowercase name, type)` inside the completed/marked-done workout and inserts only those exercises into `progress_entries`.
+8. **Daily Constraint Adherence:** Computed over `recentDaysIso(7)` from `routine_note_daily_logs`. Only `counter` (capped at `dailyTarget`) and `yesno` (`yesNoState == 1`) contribute to the 7-day percentage; `text` daily notes are never penalized.
+9. **Weekly Goal vs. Active Time:** Only workouts tagged **`Main`** and manual `+` entries increment `weeklySessionsDone`. Non-`Main` workouts (`Warm Up`, `Cool Down`, `Endurance`), Solo Activities, and Focus sessions still add active minutes (`durationSec / 60`, min `1` min when `durationSec > 0`) with `countedForGoal = false`. *(Note: Weekly Goal counts `Main` sessions, whereas Streak counts any daily activity.)*
+10. **Reminders (`VelonReminderScheduler`):** Schedules the single earliest upcoming alarm across active routines' workouts, routine-assigned solos, and standalone solos (`routineId = 0L`), using strict `VelonDateUtils` parsing, pre-grouped routine lookups, guarded `AlarmManager` calls, and rescheduling via `goAsync()` (rethrowing `CancellationException`).
+11. **Backup Export/Import (`VelonBackupHelper`):** JSON (`app: "Velon"`, `version: 1`) containing all **13** Room table arrays (including `breakBetweenWorkoutsSec` on `workout_flows`). Returns `BackupImportResult.Success` / `Error`, enforces `MAX_BACKUP_BYTES = 10 MB`, validates the entire payload in memory before touching the DB, commits atomically via `runInTransaction`, executes on `Dispatchers.IO`, resets stale `SelectionState`, reconciles solo daily flags, and syncs `STREAK_DAYS` in DataStore.
+
 
 ---
 
@@ -533,7 +540,7 @@ Velon has **14 active routes** wired into Navigation Compose (`NavHost` in `Main
 | Component File | Key Composable(s) / Helper(s) | Used On | Purpose |
 |---|---|---|---|
 | `VelonStyles.kt` | `Modifier.velonTopInset`, `velonElevation`, `velonOptionalBorder`, `velonCardSurface`, `velonHeroSurface`, `velonInputColors`, `velonPrimaryButtonColors`, `velonDestructiveButtonColors`, `velonTonalButtonColors`, `velonSwitchColors`, `velonDialogShape`, `velonDialogContainerColor` | All screens & components | Reusable CSS-class-equivalent style helpers consuming `VelonTokens` |
-| `VelonComponents.kt` | `VelonBrandHeader`, `VelonBottomNavBar`, `VelonCard`, `VelonCircleIconButton`, `VelonSegmentedControl`, `formatTimeMmSs`, `formatTime12Hour` | `VelonBrandHeader`: Builder, Focus, Progress · `VelonBottomNavBar`: Home, Routine Details, Builder, Focus, Progress · others: All screens | Shared brand header, 4-tab bottom nav, Calm soft-shadow cards, circular icon buttons, segmented pills, time formatting |
+| `VelonComponents.kt` | `VelonBrandHeader`, `VelonBottomNavBar`, `VelonCard`, `VelonCircleIconButton`, `VelonSegmentedControl`, `formatTimeMmSs`, `formatTime12Hour` | `VelonBrandHeader`: Builder, Focus, Progress · `VelonBottomNavBar`: Home, Routine Details, Builder, Focus, Progress · others: All screens | Shared brand header, 4-tab bottom nav, Calm soft-shadow cards, circular icon buttons, uniform-padding segmented pills, time formatting |
 | `VelonBackdrop.kt` | `VelonAmbientBackdrop`, `velonScreenBackgroundColor` | App root & screens | Clean Calm solid background layer |
 | `StylizedTimerRing.kt` | `StylizedTimerRing`, `TimerAmbientGlow` | Active Workout Player, Solo Player, Focus (Stopwatch & Timer) | Ambient phase aura, rotating dashed orbital ring, dial ticks, expanding pulse halo, glowing progress arc + leading dot, animated digits |
 | `TrackYourValuesSection.kt` | `TrackYourValuesCard` | Progress Tracker | Custom numeric metric CRUD (`My trackers`), freeform-date entry logging, Canvas trend chart, expandable entry history |
@@ -556,7 +563,19 @@ Velon separates **visual styling** from **screen layout and logic** so a future 
 | **CSS Color Variables (`--color-*`)** | `ui/theme/VelonPalette.kt` | Semantic Light/Dark palette (`VelonColors`, `VelonThemePair`, `CalmThemePair`) |
 | **CSS Structural Variables (`--space-*`, `--radius-*`, `--border-*`, `--shadow-*`, `--duration-*`) & Component Recipes (`.card`, `.btn`, `.input`, `.nav`, `.quote-card`)** | `ui/theme/VelonDesignTokens.kt` | `VelonSpacing`, `VelonRadii`, `VelonBorders`, `VelonElevation`, `VelonMotion`, `VelonComponentStyles` (incl. `VelonQuoteCardStyle`: `useGradient`, `badgeSize`, `badgeStartOffset`, `showFloatingQuoteIcon`, `showAccentRule`, `showWatermark`), `VelonDesignSystem`, and `CalmDesignSystem` preset |
 | **CSS Typography Roles (`--font-*`, `.quote-hero`, `.hero-title`)** | `ui/theme/Type.kt` | `FigtreeFontFamily`, `QuoteSerifFontFamily` (`R.font.tinos`, metric-compatible Times New Roman), `buildVelonTypography`, `VelonMonoStyles` (`VelonTokens.mono`), and `VelonTextRoles` (`VelonTokens.textRoles`) |
-| **Root Theme Provider (`:root` / `ThemeProvider`)** | `ui/theme/Theme.kt` | `VelonTheme(isDark, themePair, designSystem, fontFamily)` provides all `CompositionLocal` tokens and exposes them via `VelonTokens` |
+| **Root Theme Provider (`:root` / `ThemeProvider`)** | `ui/theme/Theme.kt` | `VelonTheme(isDark, themePair, designSystem, fontFamily, animateChanges)` provides all `CompositionLocal` tokens and exposes them via `VelonTokens`; `animateChanges = state.isLoaded` skips cold-start crossfade while animating manual toggles |
 | **Reusable CSS Classes (`.card`, `.hero`, `.btn-primary`, `.input`, `.dialog`)** | `ui/components/VelonStyles.kt` | Composable modifiers and Material 3 color/shape helpers (`velonCardSurface`, `velonHeroSurface`, `velonElevation`, `velonGradientBrush`, `velonInputColors`, `velonPrimaryButtonColors`, `velonDestructiveButtonColors`, `velonTonalButtonColors`, `velonSwitchColors`, `velonDialogShape`, `velonDialogContainerColor`) |
 
 To plug in a future custom theme or theme builder, pass a customized `VelonThemePair`, `VelonDesignSystem`, and/or `FontFamily` into `VelonTheme(...)` in `MainActivity.kt`—shared components and screens update automatically without per-screen edits.
+
+---
+
+## 8. Core Utility, Domain, Audio & Test Modules
+
+| File | Responsibility |
+|---|---|
+| `util/VelonDateUtils.kt` | Single home for all `SimpleDateFormat` and `Calendar` operations: strict (`isLenient = false`) ISO parsing, `todayBoundsMillis()`, `todayIso()`, `todayWeekdayShort()`, display formatting, `recentDaysIso()`, `isoDaysAgo()`, and `isFutureDate()`. |
+| `domain/WorkoutPlanning.kt` | Pure, unit-testable `buildPlayerSteps(...)` and `estimateWorkoutMinutes(...)` using pre-grouped round/exercise lookups. |
+| `audio/SoundCueHelper.kt` | Centralized `SoundCuePlayer` and `playOneShot(...)` helper replacing duplicated `ToneGenerator` boilerplate across player/timer screens and ViewModel. |
+| `audio/SoloAudioController.kt` | Async `MediaPlayer` controller (`prepareAsync()`, `playbackGeneration` guard, `isPrepared` guard, lowercase local URI scheme allowlist `content`/`file`/`android.resource`, safe error release). |
+| `app/src/test/java/com/example/VelonLogicTest.kt` | Pure JVM unit tests covering `computeStreakDays`, `SoloActivityEntity.isDoneInLogs`, `VelonDateUtils` strict ISO validation & `todayBoundsMillis()`, `WorkoutPlanning` step ordering/breaks/estimation, and `RoutineEntity.isFutureStart`. |

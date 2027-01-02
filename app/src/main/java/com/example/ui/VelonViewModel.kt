@@ -39,6 +39,7 @@ import com.example.data.VelonRepository
 import com.example.data.WorkoutEntity
 import com.example.data.computeStreakDays
 import com.example.data.WorkoutFlowEntity
+import com.example.data.isDoneInLogs
 import com.example.data.isMainWorkout
 import com.example.data.orderedWorkoutIds
 import com.example.domain.WorkoutPlanning
@@ -124,6 +125,7 @@ data class FocusStopwatchState(
 }
 
 data class VelonUiState(
+    val isLoaded: Boolean = false,
     val routines: List<RoutineEntity> = emptyList(),
     val workouts: List<WorkoutEntity> = emptyList(),
     val flows: List<WorkoutFlowEntity> = emptyList(),
@@ -217,13 +219,23 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val selection = MutableStateFlow(SelectionState())
+    private val isSeedReady = MutableStateFlow(false)
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
     init {
         viewModelScope.launch {
-            repo.seedIfEmpty()
+            try {
+                repo.seedIfEmpty()
+                repo.reconcileDailySoloFlags()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_TAG, "Startup initialization failed", e)
+            } finally {
+                isSeedReady.value = true
+            }
             rescheduleReminders()
         }
         viewModelScope.launch {
@@ -296,15 +308,21 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         snapshotB,
         flowsAndExtras,
         selection,
-    ) { a, b, c, sel ->
+        isSeedReady,
+    ) { a, b, c, sel, seedReady ->
         val effectiveStreak = computeStreakDays(b.logs)
+        val (dayStartMs, dayEndMs) = VelonDateUtils.todayBoundsMillis()
+        val effectiveSolos = a.solos.map { solo ->
+            solo.copy(isCompletedToday = solo.isDoneInLogs(b.logs, dayStartMs, dayEndMs))
+        }
         VelonUiState(
+            isLoaded = seedReady,
             routines = a.routines,
             workouts = a.workouts,
             flows = c.flows,
             rounds = a.rounds,
             exercises = a.exercises,
-            soloActivities = a.solos,
+            soloActivities = effectiveSolos,
             notes = b.notes,
             noteDailyLogs = c.dailyLogs,
             quotes = b.quotes,
@@ -325,8 +343,11 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = VelonUiState(),
+        started = SharingStarted.Eagerly,
+        initialValue = VelonUiState(
+            isLoaded = false,
+            prefs = VelonPreferences(isDarkMode = prefsManager.readCachedDarkMode()),
+        ),
     )
 
     fun clearToast() {
@@ -1081,7 +1102,9 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleSoloLogged(solo: SoloActivityEntity) {
         viewModelScope.launch {
-            val nowDone = !solo.isCompletedToday
+            val (dayStartMs, dayEndMs) = VelonDateUtils.todayBoundsMillis()
+            val wasDoneToday = repo.hasTodaySoloSessionLog(solo.name, dayStartMs, dayEndMs)
+            val nowDone = !wasDoneToday
             val delta = if (nowDone) 1 else -1
             repo.updateSoloActivity(
                 solo.copy(
@@ -1089,23 +1112,20 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
                     loggedCount = (solo.loggedCount + delta).coerceAtLeast(0),
                 )
             )
-            val (dayStartMs, dayEndMs) = VelonDateUtils.todayBoundsMillis()
             if (nowDone) {
-                if (!repo.hasTodaySoloSessionLog(solo.name, dayStartMs, dayEndMs)) {
-                    repo.recordSession(
-                        SessionLogEntity(
-                            routineId = solo.routineId,
-                            workoutTitle = solo.name,
-                            durationSec = solo.durationMin.coerceAtLeast(1) * 60,
-                            loopsCompleted = 1,
-                            repsLogged = 0,
-                            workoutId = 0L,
-                            isManualEntry = false,
-                            countedForGoal = false,
-                        ),
-                        countTowardGoal = false,
-                    )
-                }
+                repo.recordSession(
+                    SessionLogEntity(
+                        routineId = solo.routineId,
+                        workoutTitle = solo.name,
+                        durationSec = solo.durationMin.coerceAtLeast(1) * 60,
+                        loopsCompleted = 1,
+                        repsLogged = 0,
+                        workoutId = 0L,
+                        isManualEntry = false,
+                        countedForGoal = false,
+                    ),
+                    countTowardGoal = false,
+                )
             } else {
                 repo.removeTodaySoloSessionLogs(solo.name, dayStartMs, dayEndMs)
             }
@@ -1187,61 +1207,44 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun upsertTodayNoteLog(
+        note: RoutineNoteEntity,
+        transform: (RoutineNoteDailyLogEntity) -> RoutineNoteDailyLogEntity,
+    ) {
+        val todayIso = VelonDateUtils.todayIso()
+        val existing = repo.getNoteDailyLog(note.id, todayIso)
+            ?: RoutineNoteDailyLogEntity(
+                noteId = note.id,
+                routineId = note.routineId,
+                dateIso = todayIso,
+            )
+        repo.upsertNoteDailyLog(transform(existing))
+    }
+
     fun updateNoteCounter(note: RoutineNoteEntity, delta: Int) {
         viewModelScope.launch {
-            val todayIso = VelonDateUtils.todayIso()
-            val existing = repo.getNoteDailyLog(note.id, todayIso)
-            val current = existing?.counterValue ?: 0
-            val next = (current + delta).coerceIn(0, note.dailyTarget.coerceAtLeast(1))
-            repo.upsertNoteDailyLog(
-                RoutineNoteDailyLogEntity(
-                    id = existing?.id ?: 0L,
-                    noteId = note.id,
-                    routineId = note.routineId,
-                    dateIso = todayIso,
-                    counterValue = next,
-                    yesNoState = existing?.yesNoState ?: 0,
-                    noteText = existing?.noteText ?: "",
-                )
-            )
+            upsertTodayNoteLog(note) { existing ->
+                val next = (existing.counterValue + delta).coerceIn(0, note.dailyTarget.coerceAtLeast(1))
+                existing.copy(counterValue = next)
+            }
         }
     }
 
     fun updateNoteYesNo(note: RoutineNoteEntity, value: Boolean) {
         viewModelScope.launch {
-            val todayIso = VelonDateUtils.todayIso()
-            val existing = repo.getNoteDailyLog(note.id, todayIso)
-            val desired = if (value) 1 else -1
-            val nextState = if (existing?.yesNoState == desired) 0 else desired
-            repo.upsertNoteDailyLog(
-                RoutineNoteDailyLogEntity(
-                    id = existing?.id ?: 0L,
-                    noteId = note.id,
-                    routineId = note.routineId,
-                    dateIso = todayIso,
-                    counterValue = existing?.counterValue ?: 0,
-                    yesNoState = nextState,
-                    noteText = existing?.noteText ?: "",
-                )
-            )
+            upsertTodayNoteLog(note) { existing ->
+                val desired = if (value) 1 else -1
+                val nextState = if (existing.yesNoState == desired) 0 else desired
+                existing.copy(yesNoState = nextState)
+            }
         }
     }
 
     fun updateNoteDailyText(note: RoutineNoteEntity, text: String) {
         viewModelScope.launch {
-            val todayIso = VelonDateUtils.todayIso()
-            val existing = repo.getNoteDailyLog(note.id, todayIso)
-            repo.upsertNoteDailyLog(
-                RoutineNoteDailyLogEntity(
-                    id = existing?.id ?: 0L,
-                    noteId = note.id,
-                    routineId = note.routineId,
-                    dateIso = todayIso,
-                    counterValue = existing?.counterValue ?: 0,
-                    yesNoState = existing?.yesNoState ?: 0,
-                    noteText = text.trim(),
-                )
-            )
+            upsertTodayNoteLog(note) { existing ->
+                existing.copy(noteText = text.trim())
+            }
             _toastMessage.value = "Daily note saved"
         }
     }
@@ -1540,6 +1543,7 @@ class VelonViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             when (val result = repo.importBackupJson(json)) {
                 is BackupImportResult.Success -> {
+                    selection.value = SelectionState()
                     rescheduleReminders()
                     onResult(
                         true,

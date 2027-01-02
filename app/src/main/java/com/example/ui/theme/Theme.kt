@@ -46,6 +46,7 @@ private fun animColor(target: Color, durationMs: Int): Color {
 @Composable
 fun VelonTheme(
     isDark: Boolean = false,
+    animateChanges: Boolean = true,
     themePair: VelonThemePair = CalmThemePair,
     designSystem: VelonDesignSystem = CalmDesignSystem,
     fontFamily: FontFamily = FigtreeFontFamily,
@@ -53,38 +54,42 @@ fun VelonTheme(
 ) {
     val raw = themePair.resolve(isDark = isDark)
     val fadeMs = designSystem.motion.themeCrossfadeMs
-    val palette = raw.copy(
-        background = animColor(raw.background, fadeMs),
-        surfaceContainerLowest = animColor(raw.surfaceContainerLowest, fadeMs),
-        surfaceContainerLow = animColor(raw.surfaceContainerLow, fadeMs),
-        surfaceContainer = animColor(raw.surfaceContainer, fadeMs),
-        surfaceContainerHigh = animColor(raw.surfaceContainerHigh, fadeMs),
-        surfaceContainerHighest = animColor(raw.surfaceContainerHighest, fadeMs),
-        surfaceBright = animColor(raw.surfaceBright, fadeMs),
-        onSurface = animColor(raw.onSurface, fadeMs),
-        onSurfaceVariant = animColor(raw.onSurfaceVariant, fadeMs),
-        outline = animColor(raw.outline, fadeMs),
-        outlineVariant = animColor(raw.outlineVariant, fadeMs),
-        primary = animColor(raw.primary, fadeMs),
-        onPrimary = animColor(raw.onPrimary, fadeMs),
-        primaryContainer = animColor(raw.primaryContainer, fadeMs),
-        onPrimaryContainer = animColor(raw.onPrimaryContainer, fadeMs),
-        secondary = animColor(raw.secondary, fadeMs),
-        secondaryContainer = animColor(raw.secondaryContainer, fadeMs),
-        onSecondaryContainer = animColor(raw.onSecondaryContainer, fadeMs),
-        tertiary = animColor(raw.tertiary, fadeMs),
-        tertiaryContainer = animColor(raw.tertiaryContainer, fadeMs),
-        onTertiaryContainer = animColor(raw.onTertiaryContainer, fadeMs),
-        error = animColor(raw.error, fadeMs),
-        errorContainer = animColor(raw.errorContainer, fadeMs),
-        onErrorContainer = animColor(raw.onErrorContainer, fadeMs),
-        success = animColor(raw.success, fadeMs),
-        warning = animColor(raw.warning, fadeMs),
-        prepare = animColor(raw.prepare, fadeMs),
-        gradientStart = animColor(raw.gradientStart, fadeMs),
-        gradientEnd = animColor(raw.gradientEnd, fadeMs),
-        shadowColor = animColor(raw.shadowColor, fadeMs),
-    )
+    val palette = if (!animateChanges || fadeMs <= 0) {
+        raw
+    } else {
+        raw.copy(
+            background = animColor(raw.background, fadeMs),
+            surfaceContainerLowest = animColor(raw.surfaceContainerLowest, fadeMs),
+            surfaceContainerLow = animColor(raw.surfaceContainerLow, fadeMs),
+            surfaceContainer = animColor(raw.surfaceContainer, fadeMs),
+            surfaceContainerHigh = animColor(raw.surfaceContainerHigh, fadeMs),
+            surfaceContainerHighest = animColor(raw.surfaceContainerHighest, fadeMs),
+            surfaceBright = animColor(raw.surfaceBright, fadeMs),
+            onSurface = animColor(raw.onSurface, fadeMs),
+            onSurfaceVariant = animColor(raw.onSurfaceVariant, fadeMs),
+            outline = animColor(raw.outline, fadeMs),
+            outlineVariant = animColor(raw.outlineVariant, fadeMs),
+            primary = animColor(raw.primary, fadeMs),
+            onPrimary = animColor(raw.onPrimary, fadeMs),
+            primaryContainer = animColor(raw.primaryContainer, fadeMs),
+            onPrimaryContainer = animColor(raw.onPrimaryContainer, fadeMs),
+            secondary = animColor(raw.secondary, fadeMs),
+            secondaryContainer = animColor(raw.secondaryContainer, fadeMs),
+            onSecondaryContainer = animColor(raw.onSecondaryContainer, fadeMs),
+            tertiary = animColor(raw.tertiary, fadeMs),
+            tertiaryContainer = animColor(raw.tertiaryContainer, fadeMs),
+            onTertiaryContainer = animColor(raw.onTertiaryContainer, fadeMs),
+            error = animColor(raw.error, fadeMs),
+            errorContainer = animColor(raw.errorContainer, fadeMs),
+            onErrorContainer = animColor(raw.onErrorContainer, fadeMs),
+            success = animColor(raw.success, fadeMs),
+            warning = animColor(raw.warning, fadeMs),
+            prepare = animColor(raw.prepare, fadeMs),
+            gradientStart = animColor(raw.gradientStart, fadeMs),
+            gradientEnd = animColor(raw.gradientEnd, fadeMs),
+            shadowColor = animColor(raw.shadowColor, fadeMs),
+        )
+    }
 
     val typography = remember(fontFamily, designSystem.fontScale) {
         buildVelonTypography(fontFamily = fontFamily, scale = designSystem.fontScale)

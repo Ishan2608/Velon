@@ -1,7 +1,9 @@
 package com.example.data
 
 import com.example.util.VelonDateUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 class VelonRepository(
     private val dao: VelonDao,
@@ -478,7 +480,7 @@ class VelonRepository(
 
     suspend fun updateRoutine(routine: RoutineEntity) = dao.updateRoutine(routine)
 
-    suspend fun deleteRoutine(id: Long) {
+    suspend fun deleteRoutine(id: Long) = runInTransaction {
         dao.getAllWorkouts().filter { it.routineId == id }.forEach { w ->
             dao.updateWorkout(w.copy(routineId = 0L))
         }
@@ -486,7 +488,7 @@ class VelonRepository(
             dao.updateSoloActivity(s.copy(routineId = 0L))
         }
         dao.getAllNotes().filter { it.routineId == id }.forEach { n ->
-            dao.deleteNote(n.id)
+            deleteNote(n.id)
         }
         dao.getAllFlows().filter { it.routineId == id }.forEach { f ->
             dao.deleteFlow(f.id)
@@ -643,21 +645,10 @@ class VelonRepository(
     }
 
     suspend fun hasTodaySoloSessionLog(soloName: String, dayStartMs: Long, dayEndMs: Long): Boolean =
-        dao.getAllSessionLogs().any { log ->
-            !log.isManualEntry &&
-                log.workoutId == 0L &&
-                log.workoutTitle.equals(soloName, ignoreCase = true) &&
-                log.completedAtMillis in dayStartMs until dayEndMs
-        }
+        dao.getAllSessionLogs().any { it.matchesSoloActivity(soloName, dayStartMs, dayEndMs) }
 
     suspend fun removeTodaySoloSessionLogs(soloName: String, dayStartMs: Long, dayEndMs: Long) {
-        val allLogs = dao.getAllSessionLogs()
-        val matching = allLogs.filter { log ->
-            !log.isManualEntry &&
-                log.workoutId == 0L &&
-                log.workoutTitle.equals(soloName, ignoreCase = true) &&
-                log.completedAtMillis in dayStartMs until dayEndMs
-        }
+        val matching = dao.getAllSessionLogs().filter { it.matchesSoloActivity(soloName, dayStartMs, dayEndMs) }
         if (matching.isEmpty()) return
         var removedMins = 0
         matching.forEach { log ->
@@ -668,6 +659,19 @@ class VelonRepository(
         }
         val streak = computeStreakDays(dao.getAllSessionLogs())
         prefs.syncSessionStatsOnRemove(removedMinutes = removedMins, streakDays = streak)
+    }
+
+    suspend fun reconcileDailySoloFlags() {
+        val (dayStartMs, dayEndMs) = VelonDateUtils.todayBoundsMillis()
+        runInTransaction {
+            val logs = dao.getAllSessionLogs()
+            dao.getAllSoloActivities().forEach { solo ->
+                val doneToday = solo.isDoneInLogs(logs, dayStartMs, dayEndMs)
+                if (solo.isCompletedToday != doneToday) {
+                    dao.updateSoloActivity(solo.copy(isCompletedToday = doneToday))
+                }
+            }
+        }
     }
 
     suspend fun adjustWeeklySessionsDone(delta: Int) = prefs.adjustWeeklySessionsDone(delta)
@@ -694,7 +698,16 @@ class VelonRepository(
     suspend fun insertTrackedValueEntry(entry: TrackedValueEntryEntity): Long = dao.insertTrackedValueEntry(entry)
     suspend fun deleteTrackedValueEntry(id: Long) = dao.deleteTrackedValueEntry(id)
 
-    suspend fun exportBackupJson(): String = VelonBackupHelper.exportJson(dao)
-    suspend fun importBackupJson(json: String): BackupImportResult =
-        VelonBackupHelper.importJson(dao, json, runInTransaction)
+    suspend fun exportBackupJson(): String = withContext(Dispatchers.IO) {
+        VelonBackupHelper.exportJson(dao)
+    }
+
+    suspend fun importBackupJson(json: String): BackupImportResult = withContext(Dispatchers.IO) {
+        val result = VelonBackupHelper.importJson(dao, json, runInTransaction)
+        if (result is BackupImportResult.Success) {
+            reconcileDailySoloFlags()
+            prefs.setStreakDays(computeStreakDays(dao.getAllSessionLogs()))
+        }
+        result
+    }
 }

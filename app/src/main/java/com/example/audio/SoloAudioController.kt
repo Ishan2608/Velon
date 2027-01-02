@@ -214,7 +214,8 @@ class SoloAudioController(private val context: Context) {
             return
         }
 
-        if (uri.scheme !in ALLOWED_AUDIO_SCHEMES) {
+        val scheme = uri.scheme?.lowercase(java.util.Locale.ROOT)
+        if (scheme !in ALLOWED_AUDIO_SCHEMES) {
             _state.value = current.copy(
                 currentIndex = index,
                 isPlaying = false,

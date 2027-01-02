@@ -12,8 +12,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 private val Context.velonDataStore: DataStore<Preferences> by preferencesDataStore(name = "velon_prefs")
+private const val STARTUP_PREFS_NAME = "velon_startup_prefs"
+private const val KEY_CACHED_DARK_MODE = "cached_is_dark_mode"
 
 data class VelonPreferences(
     val isDarkMode: Boolean = false,
@@ -53,6 +56,22 @@ class PreferencesManager(private val context: Context) {
         val FOCUS_TIMER_LOOP_MUSIC = booleanPreferencesKey("focus_timer_loop_music")
     }
 
+    private val startupPrefs by lazy {
+        context.applicationContext.getSharedPreferences(STARTUP_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    /**
+     * Fast synchronous read used during cold start before DataStore emits its first frame,
+     * preventing a light-to-dark theme flash on launch.
+     */
+    fun readCachedDarkMode(): Boolean = startupPrefs.getBoolean(KEY_CACHED_DARK_MODE, false)
+
+    private fun cacheDarkMode(isDark: Boolean) {
+        if (startupPrefs.getBoolean(KEY_CACHED_DARK_MODE, false) != isDark) {
+            startupPrefs.edit().putBoolean(KEY_CACHED_DARK_MODE, isDark).apply()
+        }
+    }
+
     val preferences: Flow<VelonPreferences> = context.velonDataStore.data.map { prefs ->
         VelonPreferences(
             isDarkMode = prefs[Keys.IS_DARK_MODE] ?: false,
@@ -69,9 +88,12 @@ class PreferencesManager(private val context: Context) {
             focusTimerMusicTracksJson = prefs[Keys.FOCUS_TIMER_MUSIC_JSON] ?: "[]",
             focusTimerLoopMusic = prefs[Keys.FOCUS_TIMER_LOOP_MUSIC] ?: true,
         )
+    }.onEach { prefs ->
+        cacheDarkMode(prefs.isDarkMode)
     }
 
     suspend fun setDarkMode(isDark: Boolean) {
+        cacheDarkMode(isDark)
         context.velonDataStore.edit { it[Keys.IS_DARK_MODE] = isDark }
     }
 
@@ -140,6 +162,12 @@ class PreferencesManager(private val context: Context) {
         context.velonDataStore.edit { prefs ->
             val currentDone = prefs[Keys.WEEKLY_DONE] ?: 0
             prefs[Keys.WEEKLY_DONE] = (currentDone + delta).coerceAtLeast(0)
+        }
+    }
+
+    suspend fun setStreakDays(streakDays: Int) {
+        context.velonDataStore.edit { prefs ->
+            prefs[Keys.STREAK_DAYS] = streakDays.coerceAtLeast(0)
         }
     }
 
